@@ -1,0 +1,897 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { claimText } from '../../lib/claims';
+import { readSecret } from '../../lib/env';
+
+const turnstileSiteKey = (await readSecret('TURNSTILE_SITE_KEY')) ?? '';
+const replyClaim = claimText('quote-response-1-business-hour') ?? 'We typically respond to quote requests within one business hour.';
+const formFootnote = 'We usually respond to quote requests within one business hour.';
+const noMinimums = claimText('no-minimums');
+const phone = '(310) 904-2655';
+
+const makeOptions = ['T-Shirts', 'Hats', 'Hoodies', 'Polo Shirts', 'Bags', 'Other'] as const;
+const pieceRanges = [
+  { value: '1-12', label: '1–12' },
+  { value: '13-30', label: '13–30' },
+  { value: '31-60', label: '31–60' },
+  { value: '61-100', label: '61–100' },
+  { value: '101+', label: '101+' },
+] as const;
+const timingOptions = [
+  { value: 'ASAP', label: 'ASAP' },
+  { value: '7 days', label: '7 days' },
+  { value: '14 days', label: '14 days' },
+  { value: 'flexible', label: "I'm flexible" },
+] as const;
+
+const presetService = Astro.url.searchParams.get('service') ?? '';
+---
+
+<Layout
+  title="Request a Quote"
+  description="Get a free custom apparel quote from LiAlvaro. Tell us what you need — we typically reply within one business hour."
+>
+  <div class="rq">
+    <div class="rq__shell">
+      <section class="rq-form-col" aria-labelledby="rq-form-title">
+        <form class="rq-card" id="requestQuoteForm" action="/api/quotes" method="POST" novalidate>
+          <input type="hidden" name="_subject" value="New Quote Request — LiAlvaro" />
+          <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off" />
+          {presetService ? <input type="hidden" name="service" value={presetService} /> : null}
+
+          <header class="rq-card__head">
+            <h1 id="rq-form-title">Start here — it’s free</h1>
+            <p>You're only 2 steps away from your free quote.</p>
+            <p class="rq-card__status">
+              <span class="rq-card__pulse" aria-hidden="true"></span>
+              Online now — {replyClaim.replace(/^We typically respond to quote requests /i, 'most quotes ')}
+            </p>
+          </header>
+
+          <div class="rq-progress" aria-label="Quote steps">
+            <div class="rq-progress__bar" data-progress-bar style="width: 50%"></div>
+            <p class="rq-progress__label">
+              <span data-step-label>Step 1 of 2 — What you need</span>
+              <span>1 min</span>
+            </p>
+          </div>
+
+          <div class="rq-error" data-error aria-live="polite" hidden></div>
+
+          <div class="rq-step" data-step-panel="1">
+            <fieldset class="rq-fieldset">
+              <legend>What would you like to make?*</legend>
+              <div class="rq-chips" role="radiogroup" aria-label="What would you like to make?">
+                {
+                  makeOptions.map((option) => (
+                    <label class="rq-chip">
+                      <input type="radio" name="quote-design-type" value={option} data-make />
+                      <span>{option}</span>
+                    </label>
+                  ))
+                }
+              </div>
+            </fieldset>
+
+            <div class="rq-field" data-other-wrap hidden>
+              <label for="rq-other">Please describe your project*</label>
+              <input id="rq-other" name="project_description" type="text" data-other placeholder="e.g. event tote bags with a 2-color logo" />
+            </div>
+
+            <fieldset class="rq-fieldset">
+              <legend>How many pieces do you need?*</legend>
+              <div class="rq-chips rq-chips--compact" role="radiogroup" aria-label="How many pieces do you need?">
+                {
+                  pieceRanges.map((range) => (
+                    <label class="rq-chip">
+                      <input type="radio" name="pieces_range" value={range.value} data-range />
+                      <span>{range.label}</span>
+                    </label>
+                  ))
+                }
+              </div>
+            </fieldset>
+
+            <div class="rq-field" data-exact-wrap hidden>
+              <label for="rq-pieces">Exact number of pieces*</label>
+              <input id="rq-pieces" name="pieces" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 48" data-pieces />
+            </div>
+
+            <fieldset class="rq-fieldset">
+              <legend>How fast do you need them?*</legend>
+              <div class="rq-chips rq-chips--compact" role="radiogroup" aria-label="How fast do you need them?">
+                {
+                  timingOptions.map((option) => (
+                    <label class="rq-chip">
+                      <input type="radio" name="timing" value={option.value} data-timing />
+                      <span>{option.label}</span>
+                    </label>
+                  ))
+                }
+              </div>
+              <button type="button" class="rq-date-toggle" data-date-toggle>Choose your desired date.</button>
+              <div class="rq-field" data-date-wrap hidden>
+                <label for="rq-date">Exact date (optional)</label>
+                <input id="rq-date" name="need_by_date" type="date" data-date />
+              </div>
+            </fieldset>
+
+            <button type="button" class="rq-submit" data-next>Continue</button>
+            <p class="rq-footnote">{formFootnote}</p>
+          </div>
+
+          <div class="rq-step" data-step-panel="2" hidden>
+            <div class="rq-row">
+              <div class="rq-field">
+                <label for="rq-fname">First name*</label>
+                <input id="rq-fname" name="first_name" type="text" autocomplete="given-name" data-fname />
+              </div>
+              <div class="rq-field">
+                <label for="rq-lname">Last name*</label>
+                <input id="rq-lname" name="last_name" type="text" autocomplete="family-name" data-lname />
+              </div>
+            </div>
+            <div class="rq-row">
+              <div class="rq-field">
+                <label for="rq-phone">Phone*</label>
+                <input id="rq-phone" name="phone" type="tel" autocomplete="tel" placeholder="(310) 000-0000" data-phone />
+              </div>
+              <div class="rq-field">
+                <label for="rq-email">Email*</label>
+                <input id="rq-email" name="email" type="email" autocomplete="email" placeholder="you@email.com" data-email />
+              </div>
+            </div>
+
+            <div class="rq-field">
+              <label for="rq-notes">Order details — colors, sizes, notes</label>
+              <textarea
+                id="rq-notes"
+                name="design_notes"
+                rows="4"
+                placeholder="e.g. 50 black tees, 2 colors printed on the front, by the 20th"
+              ></textarea>
+            </div>
+
+            <div class="rq-upload" data-dropzone role="button" tabindex="0" aria-label="Upload artwork">
+              <input
+                type="file"
+                name="design_files"
+                multiple
+                hidden
+                data-files
+                accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.ai,.eps,.zip,image/*,application/pdf,application/zip"
+              />
+              <strong>Upload artwork</strong>
+              <span>PDF, AI, EPS, PNG, JPG, or ZIP — max 5 files</span>
+              <button type="button" class="rq-browse" data-browse>Browse files</button>
+              <p class="rq-upload__list" data-file-list hidden></p>
+            </div>
+
+            {
+              turnstileSiteKey ? (
+                <div class="rq-turnstile">
+                  <div class="cf-turnstile" data-sitekey={turnstileSiteKey}></div>
+                </div>
+              ) : null
+            }
+
+            <div class="rq-nav">
+              <button type="button" class="rq-back" data-back>Back</button>
+              <button type="submit" class="rq-submit" data-submit>Get my free quote</button>
+            </div>
+            <p class="rq-footnote">{formFootnote}</p>
+          </div>
+        </form>
+      </section>
+
+      <aside class="rq-copy" aria-labelledby="rq-copy-title">
+        <h2 id="rq-copy-title">Get your custom apparel quote fast</h2>
+        <p class="rq-copy__lede">Tell us what you need and we’ll send a custom price.</p>
+        <ul class="rq-proof">
+          <li>Free, no obligation quote.</li>
+          {noMinimums ? <li>{noMinimums}</li> : null}
+        </ul>
+
+        <div class="rq-next">
+          <p class="rq-next__label">What happens next</p>
+          <ol>
+            <li>
+              <div class="rq-next__body">
+                <strong>Send your details</strong>
+                <span>Tell us what you want to make.</span>
+              </div>
+            </li>
+            <li>
+              <div class="rq-next__body">
+                <strong>A real person replies</strong>
+                <span>Usually within one business hour.</span>
+              </div>
+            </li>
+            <li>
+              <div class="rq-next__body">
+                <strong>Approve before you pay</strong>
+                <span>Review the quote and proof before production starts.</span>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <p class="rq-copy__phone">
+          Prefer to talk it through?
+          <a href="tel:3109042655">{phone}</a>
+        </p>
+      </aside>
+    </div>
+  </div>
+</Layout>
+
+{
+  turnstileSiteKey ? (
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  ) : null
+}
+
+<script>
+  const form = document.getElementById('requestQuoteForm');
+  if (form instanceof HTMLFormElement) {
+    const errorEl = form.querySelector('[data-error]');
+    const progressBar = form.querySelector('[data-progress-bar]');
+    const stepLabel = form.querySelector('[data-step-label]');
+    const otherWrap = form.querySelector('[data-other-wrap]');
+    const exactWrap = form.querySelector('[data-exact-wrap]');
+    const dateWrap = form.querySelector('[data-date-wrap]');
+    const dateToggle = form.querySelector('[data-date-toggle]');
+    const dropzone = form.querySelector('[data-dropzone]');
+    const filesInput = form.querySelector('[data-files]');
+    const fileList = form.querySelector('[data-file-list]');
+    const browse = form.querySelector('[data-browse]');
+    let step = 1;
+
+    function setError(text: string) {
+      if (!(errorEl instanceof HTMLElement)) return;
+      if (text) {
+        errorEl.textContent = text;
+        errorEl.hidden = false;
+      } else {
+        errorEl.textContent = '';
+        errorEl.hidden = true;
+      }
+    }
+
+    function setStep(next: number) {
+      step = next;
+      form.querySelectorAll('[data-step-panel]').forEach((panel) => {
+        if (!(panel instanceof HTMLElement)) return;
+        panel.hidden = Number(panel.getAttribute('data-step-panel')) !== step;
+      });
+      if (progressBar instanceof HTMLElement) progressBar.style.width = step === 1 ? '50%' : '100%';
+      if (stepLabel instanceof HTMLElement) {
+        stepLabel.textContent = step === 1 ? 'Step 1 of 2 — What you need' : 'Step 2 of 2 — Your details';
+      }
+      setError('');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.dispatchEvent(new CustomEvent('lialvaro:quote-step', { detail: { step } }));
+    }
+
+    function syncFiles() {
+      if (!(filesInput instanceof HTMLInputElement) || !(fileList instanceof HTMLElement)) return;
+      const names = Array.from(filesInput.files || []).map((file) => file.name);
+      if (!names.length) {
+        fileList.hidden = true;
+        fileList.textContent = '';
+        return;
+      }
+      fileList.hidden = false;
+      fileList.textContent =
+        names.length === 1 ? `Selected: ${names[0]}` : `Selected (${names.length}): ${names.join(', ')}`;
+    }
+
+    function assignFiles(list: FileList | null | undefined) {
+      if (!(filesInput instanceof HTMLInputElement) || !list?.length) return;
+      try {
+        const transfer = new DataTransfer();
+        Array.from(list).forEach((file) => transfer.items.add(file));
+        filesInput.files = transfer.files;
+      } catch {
+        /* ignore */
+      }
+      syncFiles();
+    }
+
+    form.querySelectorAll('[data-make]').forEach((input) => {
+      input.addEventListener('change', () => {
+        const checked = form.querySelector('input[name="quote-design-type"]:checked');
+        if (otherWrap instanceof HTMLElement) {
+          otherWrap.hidden = !(checked instanceof HTMLInputElement && checked.value === 'Other');
+        }
+      });
+    });
+
+    form.querySelectorAll('[data-range]').forEach((input) => {
+      input.addEventListener('change', () => {
+        if (exactWrap instanceof HTMLElement) exactWrap.hidden = false;
+      });
+    });
+
+    dateToggle?.addEventListener('click', () => {
+      if (!(dateWrap instanceof HTMLElement)) return;
+      dateWrap.hidden = !dateWrap.hidden;
+      if (!dateWrap.hidden) {
+        const date = form.querySelector('[data-date]');
+        if (date instanceof HTMLInputElement) date.focus();
+      }
+    });
+
+    form.querySelector('[data-next]')?.addEventListener('click', () => {
+      const make = form.querySelector('input[name="quote-design-type"]:checked');
+      const other = form.querySelector('[data-other]');
+      const range = form.querySelector('input[name="pieces_range"]:checked');
+      const pieces = form.querySelector('[data-pieces]');
+      const timing = form.querySelector('input[name="timing"]:checked');
+      if (!(make instanceof HTMLInputElement)) {
+        setError('Please select what you would like to make.');
+        return;
+      }
+      if (make.value === 'Other' && (!(other instanceof HTMLInputElement) || !other.value.trim())) {
+        setError('Please describe your project.');
+        other instanceof HTMLInputElement && other.focus();
+        return;
+      }
+      if (!(range instanceof HTMLInputElement)) {
+        setError('Please select how many pieces you need.');
+        return;
+      }
+      if (!(pieces instanceof HTMLInputElement) || !pieces.value || Number(pieces.value) < 1) {
+        setError('Please enter the exact number of pieces.');
+        pieces instanceof HTMLInputElement && pieces.focus();
+        return;
+      }
+      if (!(timing instanceof HTMLInputElement)) {
+        setError('Please select how fast you need them.');
+        return;
+      }
+      setStep(2);
+    });
+
+    form.querySelector('[data-back]')?.addEventListener('click', () => setStep(1));
+
+    dropzone?.addEventListener('click', (event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-browse]')) return;
+      if (filesInput instanceof HTMLInputElement) filesInput.click();
+    });
+    browse?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (filesInput instanceof HTMLInputElement) filesInput.click();
+    });
+    filesInput?.addEventListener('change', syncFiles);
+    dropzone?.addEventListener('keydown', (event) => {
+      if (!(event instanceof KeyboardEvent)) return;
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (filesInput instanceof HTMLInputElement) filesInput.click();
+      }
+    });
+    ['dragenter', 'dragover'].forEach((name) => {
+      dropzone?.addEventListener(name, (event) => {
+        event.preventDefault();
+        dropzone.classList.add('is-drag');
+      });
+    });
+    ['dragleave', 'drop'].forEach((name) => {
+      dropzone?.addEventListener(name, (event) => {
+        event.preventDefault();
+        dropzone.classList.remove('is-drag');
+      });
+    });
+    dropzone?.addEventListener('drop', (event) => {
+      if (!(event instanceof DragEvent)) return;
+      assignFiles(event.dataTransfer?.files);
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (step !== 2) return;
+      const fname = form.querySelector('[data-fname]');
+      const lname = form.querySelector('[data-lname]');
+      const phone = form.querySelector('[data-phone]');
+      const email = form.querySelector('[data-email]');
+      const submit = form.querySelector('[data-submit]');
+      if (!(fname instanceof HTMLInputElement) || !fname.value.trim()) {
+        setError('Please enter your first name.');
+        fname instanceof HTMLInputElement && fname.focus();
+        return;
+      }
+      if (!(lname instanceof HTMLInputElement) || !lname.value.trim()) {
+        setError('Please enter your last name.');
+        lname instanceof HTMLInputElement && lname.focus();
+        return;
+      }
+      if (!(phone instanceof HTMLInputElement) || !phone.value.trim()) {
+        setError('Please enter your phone number.');
+        phone instanceof HTMLInputElement && phone.focus();
+        return;
+      }
+      if (!(email instanceof HTMLInputElement) || !email.value.includes('@')) {
+        setError('Please enter your email address.');
+        email instanceof HTMLInputElement && email.focus();
+        return;
+      }
+
+      if (submit instanceof HTMLButtonElement) {
+        submit.disabled = true;
+        submit.textContent = 'Sending…';
+      }
+      setError('');
+      try {
+        const res = await fetch('/api/quotes', {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { Accept: 'application/json' },
+        });
+        if (res.ok) {
+          window.dispatchEvent(new CustomEvent('lialvaro:quote-submitted'));
+          window.location.assign('/request-quote/thanks/');
+          return;
+        }
+        let message = 'Submission failed. Please try again.';
+        try {
+          const body = await res.json();
+          if (body?.error) message = body.error;
+        } catch {
+          /* keep fallback */
+        }
+        setError(message);
+      } catch {
+        setError('Network error. Please check your connection and try again.');
+      } finally {
+        if (submit instanceof HTMLButtonElement) {
+          submit.disabled = false;
+          submit.textContent = 'Get my free quote';
+        }
+      }
+    });
+
+    window.dispatchEvent(new CustomEvent('lialvaro:quote-step', { detail: { step: 1 } }));
+  }
+</script>
+
+<style>
+  .rq {
+    background: #f7f7f8;
+    padding: 2.5rem 0 4rem;
+  }
+
+  .rq__shell {
+    box-sizing: border-box;
+    width: min(1120px, calc(100% - 2 * var(--site-gutter)));
+    margin-inline: auto;
+    padding-inline: var(--site-pad);
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: clamp(1.5rem, 4vw, 3.5rem);
+    align-items: start;
+  }
+
+  .rq-card {
+    background: var(--white);
+    border: 1px solid #e5e5ea;
+    border-radius: 18px;
+    padding: 1.5rem 1.35rem 1.6rem;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+  }
+
+  .rq-card__head h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.55rem, 2.5vw, 1.9rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+
+  .rq-card__head p {
+    margin: 0.4rem 0 0;
+    color: #6e6e73;
+  }
+
+  .rq-card__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 0.85rem !important;
+    padding: 0.45rem 0.75rem;
+    border-radius: 999px;
+    background: var(--studio-mint);
+    color: var(--studio-green-dark);
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+
+  .rq-card__pulse {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--studio-green);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--studio-green) 45%, transparent);
+    animation: rq-pulse 1.8s ease-out infinite;
+  }
+
+  @keyframes rq-pulse {
+    70% {
+      box-shadow: 0 0 0 8px transparent;
+    }
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+
+  .rq-progress {
+    margin: 1.15rem 0 1rem;
+  }
+
+  .rq-progress__bar {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--print-red);
+    transition: width 180ms ease;
+  }
+
+  .rq-progress__label {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0.45rem 0 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #8e8e93;
+  }
+
+  .rq-error {
+    margin-bottom: 0.9rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 10px;
+    background: #fff1f2;
+    color: #9f1239;
+    font-size: 0.92rem;
+    font-weight: 600;
+  }
+
+  .rq-fieldset {
+    margin: 0 0 1.1rem;
+    padding: 0;
+    border: 0;
+  }
+
+  .rq-fieldset legend,
+  .rq-field label {
+    display: block;
+    margin: 0 0 0.55rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #6e6e73;
+  }
+
+  .rq-chips {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .rq-chips--compact {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .rq-chip {
+    display: grid;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .rq-chip input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .rq-chip span {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 0.55rem 0.4rem;
+    border: 1.5px solid #e5e5ea;
+    border-radius: 10px;
+    background: #fafafa;
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .rq-chip:has(input:checked) span,
+  .rq-chip:has(input:focus-visible) span {
+    border-color: var(--print-red);
+    background: color-mix(in srgb, var(--print-red) 8%, white);
+    color: var(--ink);
+  }
+
+  .rq-field {
+    margin-bottom: 1rem;
+  }
+
+  .rq-field input,
+  .rq-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.8rem 0.9rem;
+    border: 1.5px solid #e5e5ea;
+    border-radius: 10px;
+    background: #f5f5f7;
+    font: inherit;
+    color: var(--ink);
+  }
+
+  .rq-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+
+  .rq-date-toggle {
+    display: inline-flex;
+    margin: 0.35rem 0 0.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--print-red);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .rq-upload {
+    display: grid;
+    gap: 0.3rem;
+    justify-items: start;
+    margin-bottom: 1rem;
+    padding: 1.1rem;
+    border: 1.5px dashed color-mix(in srgb, var(--print-red) 35%, #e5e5ea);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--print-red) 5%, white);
+    cursor: pointer;
+  }
+
+  .rq-upload.is-drag {
+    border-color: var(--print-red);
+  }
+
+  .rq-upload span {
+    color: #6e6e73;
+    font-size: 0.86rem;
+  }
+
+  .rq-browse {
+    margin-top: 0.35rem;
+    padding: 0.45rem 0.85rem;
+    border: 1.5px solid #e5e5ea;
+    border-radius: 999px;
+    background: #fff;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .rq-upload__list {
+    margin: 0.35rem 0 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    word-break: break-word;
+  }
+
+  .rq-nav {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.75rem;
+  }
+
+  .rq-submit,
+  .rq-back {
+    min-height: 48px;
+    border: 0;
+    border-radius: 999px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .rq-submit {
+    width: 100%;
+    background: var(--print-red);
+    color: #fff;
+  }
+
+  .rq-back {
+    padding: 0 1.15rem;
+    background: #f5f5f7;
+    color: var(--ink);
+  }
+
+  .rq-turnstile {
+    display: flex;
+    justify-content: center;
+    margin: 0.35rem 0 0.85rem;
+  }
+
+  .rq-footnote {
+    margin: 0.85rem 0 0;
+    text-align: center;
+    font-size: 0.85rem;
+    color: #8e8e93;
+  }
+
+  .rq-copy {
+    padding-top: 0.35rem;
+  }
+
+  .rq-copy h2 {
+    margin: 0;
+    max-width: 14ch;
+    font-family: var(--font-display);
+    font-size: clamp(1.85rem, 3.5vw, 2.45rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+  }
+
+  .rq-copy__lede {
+    margin: 0.85rem 0 0;
+    max-width: 34ch;
+    color: #6e6e73;
+    font-size: 1.05rem;
+    line-height: 1.55;
+  }
+
+  .rq-proof {
+    list-style: none;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .rq-proof li {
+    color: #3a3a3c;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+
+  .rq-proof li::before {
+    content: '✓ ';
+    color: var(--studio-green);
+  }
+
+  .rq-next {
+    margin-top: 1.75rem;
+    padding-top: 1.35rem;
+    border-top: 1px solid #e5e5ea;
+  }
+
+  .rq-next__label {
+    margin: 0 0 0.85rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--print-red);
+  }
+
+  .rq-next ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.95rem;
+    counter-reset: rq;
+  }
+
+  .rq-next li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.8rem;
+    align-items: start;
+    counter-increment: rq;
+  }
+
+  .rq-next li::before {
+    content: counter(rq);
+    width: 1.85rem;
+    height: 1.85rem;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--print-red) 12%, white);
+    color: var(--print-red);
+    font-weight: 800;
+    font-size: 0.85rem;
+    flex: none;
+  }
+
+  .rq-next__body {
+    min-width: 0;
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .rq-next strong {
+    display: block;
+    font-family: var(--font-display);
+    line-height: 1.25;
+  }
+
+  .rq-next span {
+    display: block;
+    color: #6e6e73;
+    line-height: 1.45;
+    font-size: 0.95rem;
+  }
+
+  .rq-copy__phone {
+    margin: 1.5rem 0 0;
+    color: #6e6e73;
+  }
+
+  .rq-copy__phone a {
+    display: inline-block;
+    margin-left: 0.25rem;
+    color: var(--print-red);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  @media (max-width: 900px) {
+    .rq__shell {
+      grid-template-columns: 1fr;
+    }
+
+    .rq-copy {
+      order: -1;
+      padding-top: 0;
+    }
+
+    .rq-copy h2 {
+      max-width: none;
+    }
+
+    .rq-chips,
+    .rq-chips--compact,
+    .rq-row {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .rq-chips {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .rq-chips--compact {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .rq-nav,
+    .rq-row {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rq-card__pulse {
+      animation: none;
+    }
+  }
+</style>

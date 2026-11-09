@@ -26,10 +26,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		return withSecurityHeaders(Response.redirect(redirectUrl.toString(), 301));
 	}
 
-	// Owner lock (docs/OWNER_LOCKS.md): kill `/custom-printing/` → home + open quote modal.
+	// Owner lock (docs/OWNER_LOCKS.md): kill `/custom-printing/` → public quote page.
 	if (pathname === '/custom-printing' || pathname === '/custom-printing/') {
-		const redirectUrl = new URL('/', url);
-		redirectUrl.searchParams.set('quote', '1');
+		const redirectUrl = new URL('/request-quote/', url);
 		if (url.hostname === 'lialvaro.com') {
 			redirectUrl.hostname = CANONICAL_HOST;
 		}

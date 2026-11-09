@@ -9,6 +9,22 @@ interface Props {
 const { service } = Astro.props;
 const turnstileSiteKey = (await readSecret('TURNSTILE_SITE_KEY')) ?? '';
 const uid = `svc-${service.slug}`;
+const formFootnote = 'We usually respond to quote requests within one business hour.';
+
+const makeOptions = ['T-Shirts', 'Hats', 'Hoodies', 'Polo Shirts', 'Bags', 'Other'] as const;
+const pieceRanges = [
+  { value: '1-12', label: '1–12' },
+  { value: '13-30', label: '13–30' },
+  { value: '31-60', label: '31–60' },
+  { value: '61-100', label: '61–100' },
+  { value: '101+', label: '101+' },
+] as const;
+const timingOptions = [
+  { value: 'ASAP', label: 'ASAP' },
+  { value: '7 days', label: '7 days' },
+  { value: '14 days', label: '14 days' },
+  { value: 'flexible', label: "I'm flexible" },
+] as const;
 ---
 
 <section class="svc-form" id="quote" aria-labelledby={`${uid}-title`}>
@@ -32,31 +48,40 @@ const uid = `svc-${service.slug}`;
     <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off" />
     <input type="hidden" name="service" value={service.serviceValue} />
 
-    <ol class="svc-progress" aria-label="Quote steps">
-      <li data-step="1" class="is-active"><span>1</span> Design</li>
-      <li data-step="2"><span>2</span> Files</li>
-      <li data-step="3"><span>3</span> Contact</li>
-    </ol>
+    <div class="svc-progress" aria-label="Quote steps">
+      <div class="svc-progress__bar" data-progress-bar style="width: 50%"></div>
+      <p class="svc-progress__label">
+        <span data-step-label>Step 1 of 2 — What you need</span>
+        <span>1 min</span>
+      </p>
+    </div>
 
     <div class="svc-error" data-error aria-live="polite" hidden></div>
 
     <div class="svc-step" data-step-panel="1">
-      <p class="svc-step__label">What would you like decorated?*</p>
-      <div class="svc-choices" role="group" aria-label="What would you like decorated?">
-        {
-          [
-            ['Tops', 'Tops (t-shirts, tanks, etc.)'],
-            ['Bottoms', 'Bottoms (pants, shorts, etc.)'],
-            ['Hats', 'Hats'],
-            ['Bags', 'Bags'],
-            ['Something Else', 'Something Else'],
-          ].map(([value, label], index) => (
-            <label class:list={['svc-choice', index === 4 ? 'svc-choice--wide' : null]}>
-              <input type="checkbox" name="quote-design-type" value={value} />
-              <span>{label}</span>
-            </label>
-          ))
-        }
+      <fieldset class="svc-fieldset">
+        <legend>What would you like to make?*</legend>
+        <div class="svc-chips" role="radiogroup" aria-label="What would you like to make?">
+          {
+            makeOptions.map((option) => (
+              <label class="svc-chip">
+                <input type="radio" name="quote-design-type" value={option} data-make />
+                <span>{option}</span>
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
+
+      <div class="svc-field" data-other-wrap hidden>
+        <label for={`${uid}-other`}>Please describe your project*</label>
+        <input
+          id={`${uid}-other`}
+          name="project_description"
+          type="text"
+          data-other
+          placeholder="e.g. event tote bags with a 2-color logo"
+        />
       </div>
 
       {
@@ -78,59 +103,58 @@ const uid = `svc-${service.slug}`;
         ) : null
       }
 
-      <div class="svc-field">
-        <label for={`${uid}-pieces`}>How many pieces do you need?*</label>
-        <input id={`${uid}-pieces`} name="pieces" type="number" min="1" step="1" placeholder="e.g. 50" data-pieces />
+      <fieldset class="svc-fieldset">
+        <legend>How many pieces do you need?*</legend>
+        <div class="svc-chips svc-chips--compact" role="radiogroup" aria-label="How many pieces do you need?">
+          {
+            pieceRanges.map((range) => (
+              <label class="svc-chip">
+                <input type="radio" name="pieces_range" value={range.value} data-range />
+                <span>{range.label}</span>
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
+
+      <div class="svc-field" data-exact-wrap hidden>
+        <label for={`${uid}-pieces`}>Exact number of pieces*</label>
+        <input
+          id={`${uid}-pieces`}
+          name="pieces"
+          type="number"
+          min="1"
+          step="1"
+          inputmode="numeric"
+          placeholder="e.g. 48"
+          data-pieces
+        />
       </div>
 
-      <div class="svc-nav svc-nav--end">
-        <button type="button" class="svc-btn svc-btn--primary" data-next="1">Next →</button>
-      </div>
+      <fieldset class="svc-fieldset">
+        <legend>How fast do you need them?*</legend>
+        <div class="svc-chips svc-chips--compact" role="radiogroup" aria-label="How fast do you need them?">
+          {
+            timingOptions.map((option) => (
+              <label class="svc-chip">
+                <input type="radio" name="timing" value={option.value} data-timing />
+                <span>{option.label}</span>
+              </label>
+            ))
+          }
+        </div>
+        <button type="button" class="svc-date-toggle" data-date-toggle>Choose your desired date.</button>
+        <div class="svc-field" data-date-wrap hidden>
+          <label for={`${uid}-date`}>Exact date (optional)</label>
+          <input id={`${uid}-date`} name="need_by_date" type="date" data-date />
+        </div>
+      </fieldset>
+
+      <button type="button" class="svc-btn svc-btn--primary svc-btn--block" data-next>Continue</button>
+      <p class="svc-footnote">{formFootnote}</p>
     </div>
 
     <div class="svc-step" data-step-panel="2" hidden>
-      <p class="svc-step__label">Blanks &amp; design upload</p>
-      <div class="svc-field">
-        <span class="svc-field__legend">Will you be providing the blank(s)?*</span>
-        <div class="svc-choices svc-choices--pair">
-          <label class="svc-choice">
-            <input type="radio" name="quote-providing-blanks" value="yes" data-blanks />
-            <span>Yes</span>
-          </label>
-          <label class="svc-choice">
-            <input type="radio" name="quote-providing-blanks" value="no" data-blanks />
-            <span>No</span>
-          </label>
-        </div>
-      </div>
-
-      <div class="svc-field" data-material-wrap hidden>
-        <label for={`${uid}-material`}>What type of material is your blanks?*</label>
-        <input id={`${uid}-material`} name="blank_material" type="text" placeholder="eg. 100% cotton, polyester, etc." data-material />
-      </div>
-
-      <p class="svc-divider">Upload your design(s) (optional)</p>
-      <div class="svc-upload" data-dropzone role="button" tabindex="0" aria-label="Upload design files">
-        <input type="file" name="design_files" multiple hidden data-files accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.ai,.eps,.zip,image/*,application/pdf,application/zip" />
-        <strong>Upload file(s)</strong>
-        <span>PNG, JPG, PDF, AI, EPS, or ZIP</span>
-        <button type="button" class="svc-browse" data-browse>Browse</button>
-        <p class="svc-upload__list" data-file-list hidden></p>
-      </div>
-
-      <div class="svc-field">
-        <label for={`${uid}-notes`}>More design details / notes (optional)</label>
-        <textarea id={`${uid}-notes`} name="design_notes" rows="3" placeholder="Placement, deadlines, garment brand, or special requirements"></textarea>
-      </div>
-
-      <div class="svc-nav">
-        <button type="button" class="svc-btn svc-btn--ghost" data-back="2">Back</button>
-        <button type="button" class="svc-btn svc-btn--primary" data-next="2">Next →</button>
-      </div>
-    </div>
-
-    <div class="svc-step" data-step-panel="3" hidden>
-      <p class="svc-step__label">Your details</p>
       <div class="svc-row">
         <div class="svc-field">
           <label for={`${uid}-fname`}>First name*</label>
@@ -143,13 +167,38 @@ const uid = `svc-${service.slug}`;
       </div>
       <div class="svc-row">
         <div class="svc-field">
-          <label for={`${uid}-phone`}>Phone number*</label>
-          <input id={`${uid}-phone`} name="phone" type="tel" autocomplete="tel" data-phone />
+          <label for={`${uid}-phone`}>Phone*</label>
+          <input id={`${uid}-phone`} name="phone" type="tel" autocomplete="tel" placeholder="(310) 000-0000" data-phone />
         </div>
         <div class="svc-field">
           <label for={`${uid}-email`}>Email*</label>
-          <input id={`${uid}-email`} name="email" type="email" autocomplete="email" data-email />
+          <input id={`${uid}-email`} name="email" type="email" autocomplete="email" placeholder="you@email.com" data-email />
         </div>
+      </div>
+
+      <div class="svc-field">
+        <label for={`${uid}-notes`}>Order details — colors, sizes, notes</label>
+        <textarea
+          id={`${uid}-notes`}
+          name="design_notes"
+          rows="4"
+          placeholder="e.g. 50 black tees, 2 colors printed on the front, by the 20th"
+        ></textarea>
+      </div>
+
+      <div class="svc-upload" data-dropzone role="button" tabindex="0" aria-label="Upload artwork">
+        <input
+          type="file"
+          name="design_files"
+          multiple
+          hidden
+          data-files
+          accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.ai,.eps,.zip,image/*,application/pdf,application/zip"
+        />
+        <strong>Upload artwork</strong>
+        <span>PDF, AI, EPS, PNG, JPG, or ZIP — max 5 files</span>
+        <button type="button" class="svc-browse" data-browse>Browse files</button>
+        <p class="svc-upload__list" data-file-list hidden></p>
       </div>
 
       {
@@ -161,20 +210,12 @@ const uid = `svc-${service.slug}`;
       }
 
       <div class="svc-nav">
-        <button type="button" class="svc-btn svc-btn--ghost" data-back="3">Back</button>
-        <button type="submit" class="svc-btn svc-btn--primary" data-submit>Get my free quote →</button>
+        <button type="button" class="svc-btn svc-btn--ghost" data-back>Back</button>
+        <button type="submit" class="svc-btn svc-btn--primary" data-submit>Get my free quote</button>
       </div>
-      <p class="svc-guarantee">No spam. No hidden fees. Just a fast, honest {service.shortLabel.toLowerCase()} quote.</p>
+      <p class="svc-footnote">{formFootnote}</p>
     </div>
   </form>
-
-  <div class="svc-success" data-success hidden>
-    <h3>Quote request received</h3>
-    <p>
-      We’ll reach out within 1 business hour about your {service.label.toLowerCase()} project. Urgent?
-      Call <a href="tel:3109042655">(310) 904-2655</a>.
-    </p>
-  </div>
 </section>
 
 {
@@ -191,10 +232,12 @@ const uid = `svc-${service.slug}`;
 
     const askColors = form.dataset.askColors === '1';
     const errorEl = root.querySelector('[data-error]');
-    const success = root.querySelector('[data-success]');
-    const progress = root.querySelectorAll('.svc-progress [data-step]');
-    const panels = root.querySelectorAll('[data-step-panel]');
-    const materialWrap = root.querySelector('[data-material-wrap]');
+    const progressBar = root.querySelector('[data-progress-bar]');
+    const stepLabel = root.querySelector('[data-step-label]');
+    const otherWrap = root.querySelector('[data-other-wrap]');
+    const exactWrap = root.querySelector('[data-exact-wrap]');
+    const dateWrap = root.querySelector('[data-date-wrap]');
+    const dateToggle = root.querySelector('[data-date-toggle]');
     const dropzone = root.querySelector('[data-dropzone]');
     const filesInput = root.querySelector('[data-files]');
     const fileList = root.querySelector('[data-file-list]');
@@ -214,15 +257,14 @@ const uid = `svc-${service.slug}`;
 
     function setStep(next: number) {
       step = next;
-      panels.forEach((panel) => {
+      root.querySelectorAll('[data-step-panel]').forEach((panel) => {
         if (!(panel instanceof HTMLElement)) return;
         panel.hidden = Number(panel.getAttribute('data-step-panel')) !== step;
       });
-      progress.forEach((item) => {
-        const n = Number(item.getAttribute('data-step'));
-        item.classList.toggle('is-active', n === step);
-        item.classList.toggle('is-done', n < step);
-      });
+      if (progressBar instanceof HTMLElement) progressBar.style.width = step === 1 ? '50%' : '100%';
+      if (stepLabel instanceof HTMLElement) {
+        stepLabel.textContent = step === 1 ? 'Step 1 of 2 — What you need' : 'Step 2 of 2 — Your details';
+      }
       setError('');
     }
 
@@ -235,7 +277,8 @@ const uid = `svc-${service.slug}`;
         return;
       }
       fileList.hidden = false;
-      fileList.textContent = names.length === 1 ? `Selected: ${names[0]}` : `Selected (${names.length}): ${names.join(', ')}`;
+      fileList.textContent =
+        names.length === 1 ? `Selected: ${names[0]}` : `Selected (${names.length}): ${names.join(', ')}`;
     }
 
     function assignFiles(list: FileList | null | undefined) {
@@ -245,17 +288,49 @@ const uid = `svc-${service.slug}`;
         Array.from(list).forEach((file) => transfer.items.add(file));
         filesInput.files = transfer.files;
       } catch {
-        /* ignore browsers that block programmatic FileList assignment */
+        /* ignore */
       }
       syncFiles();
     }
 
-    root.querySelector('[data-next="1"]')?.addEventListener('click', () => {
-      const types = form.querySelectorAll('input[name="quote-design-type"]:checked');
-      const pieces = root.querySelector('[data-pieces]');
+    form.querySelectorAll('[data-make]').forEach((input) => {
+      input.addEventListener('change', () => {
+        const checked = form.querySelector('input[name="quote-design-type"]:checked');
+        if (otherWrap instanceof HTMLElement) {
+          otherWrap.hidden = !(checked instanceof HTMLInputElement && checked.value === 'Other');
+        }
+      });
+    });
+
+    form.querySelectorAll('[data-range]').forEach((input) => {
+      input.addEventListener('change', () => {
+        if (exactWrap instanceof HTMLElement) exactWrap.hidden = false;
+      });
+    });
+
+    dateToggle?.addEventListener('click', () => {
+      if (!(dateWrap instanceof HTMLElement)) return;
+      dateWrap.hidden = !dateWrap.hidden;
+      if (!dateWrap.hidden) {
+        const date = root.querySelector('[data-date]');
+        if (date instanceof HTMLInputElement) date.focus();
+      }
+    });
+
+    root.querySelector('[data-next]')?.addEventListener('click', () => {
+      const make = form.querySelector('input[name="quote-design-type"]:checked');
+      const other = root.querySelector('[data-other]');
       const colors = root.querySelector('[data-colors]');
-      if (!types.length) {
-        setError('Please select what you would like decorated.');
+      const range = form.querySelector('input[name="pieces_range"]:checked');
+      const pieces = root.querySelector('[data-pieces]');
+      const timing = form.querySelector('input[name="timing"]:checked');
+      if (!(make instanceof HTMLInputElement)) {
+        setError('Please select what you would like to make.');
+        return;
+      }
+      if (make.value === 'Other' && (!(other instanceof HTMLInputElement) || !other.value.trim())) {
+        setError('Please describe your project.');
+        other instanceof HTMLInputElement && other.focus();
         return;
       }
       if (askColors && colors instanceof HTMLSelectElement && !colors.value) {
@@ -263,44 +338,23 @@ const uid = `svc-${service.slug}`;
         colors.focus();
         return;
       }
+      if (!(range instanceof HTMLInputElement)) {
+        setError('Please select how many pieces you need.');
+        return;
+      }
       if (!(pieces instanceof HTMLInputElement) || !pieces.value || Number(pieces.value) < 1) {
-        setError('Please enter how many pieces you need.');
+        setError('Please enter the exact number of pieces.');
         pieces instanceof HTMLInputElement && pieces.focus();
+        return;
+      }
+      if (!(timing instanceof HTMLInputElement)) {
+        setError('Please select how fast you need them.');
         return;
       }
       setStep(2);
     });
 
-    root.querySelector('[data-next="2"]')?.addEventListener('click', () => {
-      const blanks = form.querySelector('input[name="quote-providing-blanks"]:checked');
-      const material = root.querySelector('[data-material]');
-      if (!(blanks instanceof HTMLInputElement)) {
-        setError('Please select whether you will provide the blanks.');
-        return;
-      }
-      if (blanks.value === 'yes' && material instanceof HTMLInputElement && !material.value.trim()) {
-        setError('Please enter the type of material for your blanks.');
-        material.focus();
-        return;
-      }
-      setStep(3);
-    });
-
-    root.querySelectorAll('[data-back]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const from = Number(btn.getAttribute('data-back'));
-        setStep(Math.max(1, from - 1));
-      });
-    });
-
-    form.querySelectorAll('[data-blanks]').forEach((input) => {
-      input.addEventListener('change', () => {
-        const checked = form.querySelector('input[name="quote-providing-blanks"]:checked');
-        if (materialWrap instanceof HTMLElement) {
-          materialWrap.hidden = !(checked instanceof HTMLInputElement && checked.value === 'yes');
-        }
-      });
-    });
+    root.querySelector('[data-back]')?.addEventListener('click', () => setStep(1));
 
     dropzone?.addEventListener('click', (event) => {
       const target = event.target;
@@ -338,7 +392,7 @@ const uid = `svc-${service.slug}`;
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (step !== 3) return;
+      if (step !== 2) return;
       const fname = root.querySelector('[data-fname]');
       const lname = root.querySelector('[data-lname]');
       const phone = root.querySelector('[data-phone]');
@@ -377,9 +431,8 @@ const uid = `svc-${service.slug}`;
           headers: { Accept: 'application/json' },
         });
         if (res.ok) {
-          form.hidden = true;
-          if (success instanceof HTMLElement) success.hidden = false;
           window.dispatchEvent(new CustomEvent('lialvaro:quote-submitted'));
+          window.location.assign('/request-quote/thanks/');
           return;
         }
         let message = 'Submission failed. Please try again.';
@@ -395,7 +448,7 @@ const uid = `svc-${service.slug}`;
       } finally {
         if (submit instanceof HTMLButtonElement) {
           submit.disabled = false;
-          submit.textContent = 'Get my free quote →';
+          submit.textContent = 'Get my free quote';
         }
       }
     });
@@ -435,8 +488,7 @@ const uid = `svc-${service.slug}`;
     font-size: 0.92rem !important;
   }
 
-  .svc-form__panel,
-  .svc-success {
+  .svc-form__panel {
     padding: 1.35rem 1.25rem 1.5rem;
     border-radius: 20px;
     background: var(--white);
@@ -445,50 +497,26 @@ const uid = `svc-${service.slug}`;
   }
 
   .svc-progress {
-    list-style: none;
-    margin: 0 0 1.25rem;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.4rem;
+    margin: 0 0 1.1rem;
   }
 
-  .svc-progress li {
-    display: grid;
-    justify-items: center;
-    gap: 0.3rem;
-    font-size: 0.68rem;
+  .svc-progress__bar {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--print-red);
+    transition: width 180ms ease;
+  }
+
+  .svc-progress__label {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0.45rem 0 0;
+    font-size: 0.72rem;
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #8e8e93;
-  }
-
-  .svc-progress span {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    border: 1.5px solid #e5e5ea;
-    background: #fff;
-  }
-
-  .svc-progress li.is-active,
-  .svc-progress li.is-done {
-    color: var(--studio-green);
-  }
-
-  .svc-progress li.is-active span {
-    border-color: var(--print-red);
-    background: var(--print-red);
-    color: #fff;
-  }
-
-  .svc-progress li.is-done span {
-    border-color: var(--studio-green);
-    background: var(--studio-mint);
-    color: var(--studio-green);
   }
 
   .svc-error {
@@ -501,8 +529,13 @@ const uid = `svc-${service.slug}`;
     font-weight: 600;
   }
 
-  .svc-step__label,
-  .svc-field__legend,
+  .svc-fieldset {
+    margin: 0 0 1.1rem;
+    padding: 0;
+    border: 0;
+  }
+
+  .svc-fieldset legend,
   .svc-field label {
     display: block;
     margin: 0 0 0.55rem;
@@ -513,42 +546,50 @@ const uid = `svc-${service.slug}`;
     color: #6e6e73;
   }
 
-  .svc-choices {
+  .svc-chips {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.55rem;
-    margin-bottom: 1rem;
   }
 
-  .svc-choices--pair {
-    grid-template-columns: 1fr 1fr;
+  .svc-chips--compact {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
-  .svc-choice {
-    display: flex;
-    gap: 0.55rem;
-    align-items: flex-start;
+  .svc-chip {
+    display: grid;
     margin: 0;
-    padding: 0.75rem 0.85rem;
-    border: 1.5px solid #e5e5ea;
-    border-radius: 12px;
-    background: #fafafa;
     cursor: pointer;
-    font-size: 0.92rem;
-    line-height: 1.35;
   }
 
-  .svc-choice--wide {
-    grid-column: 1 / -1;
+  .svc-chip input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
   }
 
-  .svc-choice:has(input:checked) {
+  .svc-chip span {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 0.55rem 0.4rem;
+    border: 1.5px solid #e5e5ea;
+    border-radius: 10px;
+    background: #fafafa;
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .svc-chip:has(input:checked) span,
+  .svc-chip:has(input:focus-visible) span {
     border-color: var(--print-red);
     background: color-mix(in srgb, var(--print-red) 8%, white);
   }
 
   .svc-field {
-    margin-bottom: 0.95rem;
+    margin-bottom: 1rem;
   }
 
   .svc-field input,
@@ -556,7 +597,7 @@ const uid = `svc-${service.slug}`;
   .svc-field textarea {
     box-sizing: border-box;
     width: 100%;
-    padding: 0.75rem 0.9rem;
+    padding: 0.8rem 0.9rem;
     border: 1.5px solid #e5e5ea;
     border-radius: 10px;
     background: #f5f5f7;
@@ -570,16 +611,22 @@ const uid = `svc-${service.slug}`;
     gap: 0.75rem;
   }
 
-  .svc-divider {
+  .svc-date-toggle {
+    display: inline-flex;
     margin: 0.35rem 0 0.75rem;
-    font-size: 0.85rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--print-red);
+    font: inherit;
+    font-size: 0.9rem;
     font-weight: 700;
-    color: var(--ink);
+    cursor: pointer;
   }
 
   .svc-upload {
     display: grid;
-    gap: 0.35rem;
+    gap: 0.3rem;
     justify-items: start;
     margin-bottom: 1rem;
     padding: 1.1rem;
@@ -593,22 +640,17 @@ const uid = `svc-${service.slug}`;
     border-color: var(--print-red);
   }
 
-  .svc-upload strong {
-    font-size: 0.95rem;
-  }
-
   .svc-upload span {
-    font-size: 0.85rem;
     color: #6e6e73;
+    font-size: 0.86rem;
   }
 
   .svc-browse {
     margin-top: 0.35rem;
     padding: 0.45rem 0.85rem;
-    border: 1.5px solid color-mix(in srgb, var(--print-red) 35%, #e5e5ea);
+    border: 1.5px solid #e5e5ea;
     border-radius: 999px;
     background: #fff;
-    color: var(--ink);
     font: inherit;
     font-size: 0.85rem;
     font-weight: 700;
@@ -619,32 +661,26 @@ const uid = `svc-${service.slug}`;
     margin: 0.35rem 0 0;
     font-size: 0.85rem;
     font-weight: 600;
-    color: var(--ink);
     word-break: break-word;
   }
 
   .svc-nav {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto 1fr;
     gap: 0.75rem;
-    margin-top: 1rem;
-  }
-
-  .svc-nav--end {
-    justify-content: stretch;
-  }
-
-  .svc-nav--end .svc-btn {
-    flex: 1;
   }
 
   .svc-btn {
-    flex: 1;
-    min-height: 46px;
-    border-radius: 999px;
+    min-height: 48px;
     border: 0;
+    border-radius: 999px;
     font: inherit;
     font-weight: 700;
     cursor: pointer;
+  }
+
+  .svc-btn--block {
+    width: 100%;
   }
 
   .svc-btn--primary {
@@ -653,6 +689,7 @@ const uid = `svc-${service.slug}`;
   }
 
   .svc-btn--ghost {
+    padding: 0 1.15rem;
     background: #f5f5f7;
     color: var(--ink);
   }
@@ -660,41 +697,34 @@ const uid = `svc-${service.slug}`;
   .svc-turnstile {
     display: flex;
     justify-content: center;
-    margin: 0.5rem 0 0.25rem;
+    margin: 0.35rem 0 0.85rem;
   }
 
-  .svc-guarantee {
-    margin: 0.9rem 0 0;
+  .svc-footnote {
+    margin: 0.85rem 0 0;
     text-align: center;
     font-size: 0.85rem;
     color: #8e8e93;
   }
 
-  .svc-success h3 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.35rem;
-  }
-
-  .svc-success p {
-    margin: 0.65rem 0 0;
-    color: #6e6e73;
-    line-height: 1.55;
-  }
-
-  .svc-success a {
-    color: var(--print-red);
-    font-weight: 700;
-  }
-
   @media (max-width: 640px) {
+    .svc-chips,
+    .svc-chips--compact,
     .svc-row,
-    .svc-choices {
-      grid-template-columns: 1fr;
+    .svc-nav {
+      grid-template-columns: 1fr 1fr;
     }
 
-    .svc-choice--wide {
-      grid-column: auto;
+    .svc-nav {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .svc-chips,
+    .svc-chips--compact,
+    .svc-row {
+      grid-template-columns: 1fr;
     }
   }
 </style>

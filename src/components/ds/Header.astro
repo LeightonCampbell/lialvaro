@@ -31,7 +31,9 @@ const signedIn = Boolean(accountEmail);
 const accountLabel = signedIn ? 'Account' : 'Sign in';
 const avatarInitial = (accountEmail?.trim()[0] ?? 'A').toUpperCase();
 const avatarColor = '#22856c';
-const showQuoteTab = !Astro.url.pathname.startsWith('/design');
+const path = Astro.url.pathname;
+const showQuoteTab =
+  !path.startsWith('/design') && !path.startsWith('/request-quote');
 const sameDay = claimText('same-day-printing');
 const phoneClaim = claimText('phone-310-904-2655');
 ---
@@ -140,7 +142,7 @@ const phoneClaim = claimText('phone-310-904-2655');
           )
         }
 
-        <button class="ds-header__quote" type="button" data-quote-trigger>Get a quote</button>
+        <a class="ds-header__quote" href="/request-quote/">Get a quote</a>
 
         <button class="ds-header__menu-btn" type="button" aria-expanded="false" aria-controls="ds-mobile-menu" data-ds-menu-toggle>
           Menu
@@ -175,7 +177,7 @@ const phoneClaim = claimText('phone-310-904-2655');
           }
           <li><a href="/account/">{accountLabel}</a></li>
           <li><a href="tel:3109042655">(310) 904-2655</a></li>
-          <li><button type="button" data-quote-trigger>Get a quote</button></li>
+          <li><a href="/request-quote/">Get a quote</a></li>
         </ul>
       </nav>
     </div>
@@ -184,10 +186,10 @@ const phoneClaim = claimText('phone-310-904-2655');
 
 {
   showQuoteTab ? (
-    <button class="quote-tab" type="button" data-quote-trigger>
+    <a class="quote-tab" href="/request-quote/">
       <span class="quote-tab__dot" aria-hidden="true"></span>
       <span class="quote-tab__label">Get a Free Quote</span>
-    </button>
+    </a>
   ) : null
 }
 
@@ -530,6 +532,7 @@ const phoneClaim = claimText('phone-310-904-2655');
     font-size: 0.9rem;
     font-weight: 600;
     cursor: pointer;
+    text-decoration: none;
   }
 
   .ds-header__quote:hover {
@@ -667,6 +670,7 @@ const phoneClaim = claimText('phone-310-904-2655');
       font-weight: 700;
       line-height: 1;
       cursor: pointer;
+      text-decoration: none;
       box-shadow: -6px 0 18px color-mix(in srgb, var(--ink) 16%, transparent);
     }
 

@@ -1,15 +1,16 @@
 # Owner locks (do not undo)
 
-**Status:** Locked by owner 2026-10-26.  
-**Rule:** Later stages (5–9) and agents must **not** revert these decisions. If a stage deliverable conflicts with this file, update the stage to match these locks — do not restore removed routes or old nav/copy.
+**Status:** Locked by owner 2026-10-26; quote-path override approved 2026-11-06.  
+**Rule:** Later stages and agents must **not** revert these decisions. If a stage deliverable conflicts with this file, update the stage to match these locks — do not restore removed routes or old nav/copy.
 
 ---
 
 ## Commercial paths
 
 1. **Design Studio (`/design/`)** is the **order-ready** path: choose product → design → checkout (canvas in Stage 6). Customers on this path are ready to order, not requesting a broker quote.
-2. **Quote modal** (global `data-quote-trigger`) is the **only** entry for custom / bulk / specialty / method-led inquiries that are **not** started in Design Studio.
-3. **`/custom-printing/` is removed.** Do not recreate the page. **301** `/custom-printing` and `/custom-printing/` → `/?quote=1` (opens quote modal). Stage 8 quote rebuild is **modal (+ admin) only** — no dedicated public quote page.
+2. **Public quote page (`/request-quote/`)** is the **primary** entry for custom / bulk / specialty / method-led inquiries that are **not** started in Design Studio. Submissions land on `/request-quote/thanks/`. Layout: **form on the left**, instructions on the right.
+3. **Global quote modal is retired** as the main entry. Do not restore a modal-first quote UX unless the owner asks.
+4. **`/custom-printing/` stays removed as a page.** **301** `/custom-printing` and `/custom-printing/` → `/request-quote/`.
 
 ---
 
@@ -26,8 +27,8 @@
 
 | Slot | Locked value |
 |---|---|
-| Primary nav | **Services** (`/#services`) · **Store** (`/shop/`) · **Design Studio** (`/design/`) · **FAQs** (`/faq/`) |
-| Nav CTA button | **Get a quote** (opens quote modal) — only primary chrome CTA |
+| Primary nav | **Services** · **Shop** · **Design Studio** · **FAQs** |
+| Nav CTA button | **Get a quote** → `/request-quote/` — only primary chrome CTA |
 | Top bar left | Same-day + phone announcement (left-aligned) |
 | Top bar right | **Cart** · **Sign in** |
 | Header | No Cart / Sign in / “Shop now” button in the main header |
@@ -42,7 +43,7 @@
 | H1 | **Fast, Easy, High-Quality**<br>**Custom Apparel Printing** (line break after Quality) |
 | Display / headers font | **Poppins** (700 H1 / brand; 600 H2–H3; 500 H4–H6) |
 | Primary CTA | **Start Designing** → `/design/` |
-| Secondary CTA | **Get a free quote** → quote modal |
+| Secondary CTA | **Get a free quote** → `/request-quote/` |
 | Phone in hero CTA group | **Removed** (phone stays in top bar / footer / final CTA as needed) |
 
 ---
@@ -50,7 +51,7 @@
 ## Naming
 
 - Page and nav label: **Design Studio** (not “Design” alone in nav).
-- Store nav label: **Store** (route remains `/shop/`).
+- Store nav label: **Shop** / **Store** (route remains `/shop/`).
 - FAQ nav label: **FAQs** (route remains `/faq/`).
 
 ---
@@ -60,8 +61,8 @@
 | Stage item | Override |
 |---|---|
 | Stage 2 sitemap `/custom-printing` | **Struck** — redirect only |
-| Stage 4 “Custom Printing” page | **Struck** — quote modal only |
-| Stage 8 “on `/custom-printing` and as a modal” | **Modal (+ D1/admin) only** |
+| Stage 4 “Custom Printing” page | **Struck** — superseded by `/request-quote/` (2026-11-06) |
+| Stage 8 “on `/custom-printing` and as a modal” / “modal only” | **Superseded 2026-11-06** — public `/request-quote/` + thank-you page; modal retired as primary entry |
 | Stage 6 Design Studio | Build canvas on `/design/`; preserve order-ready framing and nav locks |
 | Copy deck / IA older “Design a shirt” hero CTA | Superseded by **Start Designing** + locked H1 |
 | Stage 5 Printful / external POD provider | **Struck** — owner-fulfilled POD + vendor designs + vendor cuts |

@@ -39,5 +39,5 @@ Send the existing-customer note yourself. This repo does not email that list. In
 ## Redirects to confirm on the live host
 
 - `https://lialvaro.com/` → `https://www.lialvaro.com/`
-- `https://www.lialvaro.com/custom-printing/` → `https://www.lialvaro.com/?quote=1`
+- `https://www.lialvaro.com/custom-printing/` → `https://www.lialvaro.com/request-quote/`
 - `https://www.lialvaro.com/design-your-apparel/` → `https://www.lialvaro.com/design/`

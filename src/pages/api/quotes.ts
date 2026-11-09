@@ -8,7 +8,19 @@ import { uploadRejection } from '../../lib/uploads';
 
 export const prerender = false;
 
-const DESIGN_TYPES = ['Tops', 'Bottoms', 'Hats', 'Bags', 'Something Else'];
+const DESIGN_TYPES = [
+  'Tops',
+  'Bottoms',
+  'Hats',
+  'Bags',
+  'Something Else',
+  'T-Shirts',
+  'Hoodies',
+  'Polo Shirts',
+  'Other',
+];
+const TIMING_OPTIONS = ['ASAP', '7 days', '14 days', 'flexible'];
+const PIECE_RANGES = ['1-12', '13-30', '31-60', '61-100', '101+'];
 const MAX_FILES = 5;
 /** Keep under Resend’s email size ceiling after base64 expansion. */
 const MAX_ATTACH_BYTES = 20 * 1024 * 1024;
@@ -81,10 +93,14 @@ export const POST: APIRoute = async ({ request, url }) => {
   const email = text(form, 'email', 200).toLowerCase();
   const service = text(form, 'service', 80);
   const pieces = text(form, 'pieces', 10);
+  const piecesRange = text(form, 'pieces_range', 20);
   const colors = text(form, 'colors', 40);
   const blanks = text(form, 'quote-providing-blanks', 8);
   const material = text(form, 'blank_material', 200);
   const notes = text(form, 'design_notes', 4000);
+  const projectDescription = text(form, 'project_description', 500);
+  const timing = text(form, 'timing', 40);
+  const needByDate = text(form, 'need_by_date', 40);
   const designTypes = form
     .getAll('quote-design-type')
     .map((value) => String(value))
@@ -93,9 +109,18 @@ export const POST: APIRoute = async ({ request, url }) => {
   if (!firstName || !lastName || !phone) return json({ error: 'Name and phone are required.' }, 400);
   if (!email.includes('@') || !email.includes('.')) return json({ error: 'Enter a valid email address.' }, 400);
   if (!designTypes.length) return json({ error: 'Choose at least one design type.' }, 400);
+  if (designTypes.includes('Other') && !projectDescription) {
+    return json({ error: 'Please describe your project.' }, 400);
+  }
+  if (piecesRange && !PIECE_RANGES.includes(piecesRange)) {
+    return json({ error: 'Choose a valid piece range.' }, 400);
+  }
   const pieceCount = Number(pieces);
   if (!Number.isFinite(pieceCount) || pieceCount < 1) return json({ error: 'Enter how many pieces you need.' }, 400);
-  if (blanks !== 'yes' && blanks !== 'no') return json({ error: 'Say whether you will provide the blanks.' }, 400);
+  if (timing && !TIMING_OPTIONS.includes(timing)) return json({ error: 'Choose a valid timing option.' }, 400);
+  if (blanks && blanks !== 'yes' && blanks !== 'no') {
+    return json({ error: 'Say whether you will provide the blanks.' }, 400);
+  }
   if (blanks === 'yes' && !material) return json({ error: 'Enter the material of your blanks.' }, 400);
 
   const files = form
@@ -118,10 +143,14 @@ export const POST: APIRoute = async ({ request, url }) => {
   const payload = {
     service,
     designTypes,
+    projectDescription: projectDescription || undefined,
     pieces: pieceCount,
+    piecesRange: piecesRange || undefined,
+    timing: timing || undefined,
+    needByDate: needByDate || undefined,
     colors,
-    providingBlanks: blanks === 'yes',
-    material,
+    providingBlanks: blanks === 'yes' ? true : blanks === 'no' ? false : null,
+    material: material || undefined,
     notes,
     files: files.map((file) => ({
       name: file.name.slice(0, 180),
@@ -179,10 +208,14 @@ export const POST: APIRoute = async ({ request, url }) => {
       email,
       phone,
       service ? `Service: ${service}` : 'Service: not chosen',
-      `Design: ${designTypes.join(', ')}`,
+      `Making: ${designTypes.join(', ')}`,
+      projectDescription ? `Project: ${projectDescription}` : '',
+      piecesRange ? `Piece range: ${piecesRange}` : '',
       `Pieces: ${pieceCount}`,
+      timing ? `Timing: ${timing}` : '',
+      needByDate ? `Need by: ${needByDate}` : '',
       colors ? `Colors: ${colors}` : '',
-      `Providing blanks: ${blanks === 'yes' ? 'yes' : 'no'}`,
+      blanks === 'yes' || blanks === 'no' ? `Providing blanks: ${blanks}` : '',
       material ? `Material: ${material}` : '',
       notes ? `Notes: ${notes}` : '',
       ...fileLines,

@@ -2,7 +2,6 @@
 import '../styles/tokens.css';
 import Header from '../components/ds/Header.astro';
 import Footer from '../components/ds/Footer.astro';
-import QuoteModal from '../components/QuoteModal.astro';
 import { readSession, SESSION_COOKIE } from '../lib/auth';
 import { brand } from '../lib/claims';
 
@@ -74,7 +73,6 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 			<slot />
 		</main>
 		<Footer />
-		<QuoteModal />
 		<script>
 			import { initAnalyticsScaffold, track } from '../scripts/analytics.ts';
 			initAnalyticsScaffold();
@@ -91,10 +89,16 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 				const target = event.target;
 				if (!(target instanceof Element)) return;
 				const quoteTrigger = target.closest('[data-quote-trigger]');
-				if (quoteTrigger) {
-					track('quote_started', { source: 'trigger' });
-					storeQuoteEvent('quote_started', { source: 'trigger' });
-				}
+				if (!(quoteTrigger instanceof HTMLElement)) return;
+				track('quote_started', { source: 'trigger' });
+				storeQuoteEvent('quote_started', { source: 'trigger' });
+				if (quoteTrigger instanceof HTMLAnchorElement && quoteTrigger.href) return;
+				event.preventDefault();
+				const service = quoteTrigger.getAttribute('data-quote-service');
+				const url = service
+					? `/request-quote/?service=${encodeURIComponent(service)}`
+					: '/request-quote/';
+				window.location.assign(url);
 			});
 
 			window.addEventListener('lialvaro:quote-step', ((event: CustomEvent) => {
