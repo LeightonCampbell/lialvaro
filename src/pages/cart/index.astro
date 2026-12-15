@@ -32,7 +32,7 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
         </fieldset>
         <label class="same-day" id="sameDayRow">
           <input type="checkbox" id="sameDay" />
-          <span id="sameDayLabel">Request same-day (up to 12 pcs, before 11am PT, LA ZIPs — we confirm after address)</span>
+          <span id="sameDayLabel">Request same-day (up to 24 pcs, before 11am PT, LA ZIPs — we confirm after address)</span>
         </label>
         <div class="actions">
           <button type="button" class="ds-btn ds-btn--primary" id="checkoutBtn">Checkout</button>
@@ -163,15 +163,15 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
     const sameDayInput = document.getElementById('sameDay');
     const sameDayLabel = document.getElementById('sameDayLabel');
     const pieces = cartCount(lines);
-    const sameDayOk = pieces >= 1 && pieces <= 12;
+    const sameDayOk = pieces >= 1 && pieces <= 24;
     if (sameDayInput instanceof HTMLInputElement) {
       sameDayInput.disabled = !sameDayOk;
       if (!sameDayOk) sameDayInput.checked = false;
     }
     if (sameDayLabel) {
       sameDayLabel.textContent = sameDayOk
-        ? 'Request same-day (up to 12 pcs, before 11am PT, LA ZIPs — we confirm after address)'
-        : 'Same-day unavailable over 12 pieces (cutoff 11am PT, LA ZIPs)';
+        ? 'Request same-day (up to 24 pcs, before 11am PT, LA ZIPs — we confirm after address)'
+        : 'Same-day unavailable over 24 pieces (cutoff 11am PT, LA ZIPs)';
     }
   }
 

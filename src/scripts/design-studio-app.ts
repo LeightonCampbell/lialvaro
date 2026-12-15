@@ -418,8 +418,8 @@ export function initDesignStudio() {
     if (note) {
       note.textContent =
         total > 12
-          ? 'Same-day is available for up to 12 pieces, ordered before 11:00am Pacific, in select Los Angeles ZIPs.'
-          : 'Same-day printing can be requested at checkout for up to 12 pieces, before 11:00am Pacific, in select Los Angeles ZIPs.';
+          ? 'Same-day is available for up to 24 pieces, ordered before 11:00am Pacific, in select Los Angeles ZIPs.'
+          : 'Same-day printing can be requested at checkout for up to 24 pieces, before 11:00am Pacific, in select Los Angeles ZIPs.';
     }
     if (addBtn && !addBtn.dataset.busy) {
       addBtn.disabled = total < 1;

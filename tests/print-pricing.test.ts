@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import sameDayConfig from '../src/data/same-day.json';
+import { PRINT_PRICING } from '../src/data/print-pricing';
 import { listProducts } from '../src/lib/catalog';
 import {
   SIZE_UPCHARGE_ON_CUSTOMER_SUPPLIED,
@@ -304,6 +306,13 @@ describe('fees, credit, deposits, and specialty', () => {
     expect(parsed.error).toBeUndefined();
     expect(parsed.input?.garment).toBe('longsleeve');
     expect(parseCalculatorFields({ garment: 'cape', method: 'dtg', sizesJson: '{}' }).error).toMatch(/long sleeve/);
+  });
+});
+
+describe('same-day shop eligibility', () => {
+  it('uses the same 24-piece limit as the quote price list', () => {
+    expect(sameDayConfig.max_pieces).toBe(PRINT_PRICING.sameDay.maxPieces);
+    expect(PRINT_PRICING.sameDay.maxPieces).toBe(24);
   });
 });
 
