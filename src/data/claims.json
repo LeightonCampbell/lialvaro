@@ -17,9 +17,9 @@
     },
     {
       "id": "no-minimums",
-      "text": "No minimum order quantity.",
+      "text": "No minimum on DTG, DTF, or blank garments. Screen printing starts at 24 pieces.",
       "confirmed": true,
-      "notes": "Owner confirmed 2026-10-21. Bulk pricing for screen printing may still benefit at higher quantities — do not invent thresholds unless added as a separate claim.",
+      "notes": "Owner price list 2026-12-15. DTG, DTF, and blanks have no minimum. Screen printing rejects orders under 24 pieces.",
       "surfaces": ["home", "shop", "design", "quote-modal", "faq"]
     },
     {

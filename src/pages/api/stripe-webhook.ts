@@ -121,6 +121,7 @@ export const POST: APIRoute = async ({ request }) => {
         shipping: shippingFrom(session),
         lines,
         sameDayRequested: session.metadata?.same_day_requested === '1',
+        fulfillment: session.metadata?.fulfillment === 'pickup' ? 'pickup' : 'ship',
       });
       orderId = result.orderId;
       trackingCode = result.trackingCode;

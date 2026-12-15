@@ -20,6 +20,9 @@ const phoneHref = 'tel:3109042655';
       <p class="rqt__lede">
         We’ve got your details. {replyClaim}
       </p>
+      <p class="rqt__ready" id="quoteReady" hidden>
+        <a id="quoteReadyLink" href="/quotes/">Review your quote</a>
+      </p>
 
       <div class="rqt__help">
         <div>
@@ -51,6 +54,18 @@ const phoneHref = 'tel:3109042655';
     </div>
   </div>
 </Layout>
+
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get('token') ?? '';
+  const ready = document.getElementById('quoteReady');
+  const link = document.getElementById('quoteReadyLink');
+  if (/^[a-f0-9]{36}$/.test(token) && ready && link instanceof HTMLAnchorElement) {
+    link.href = `/quotes/${token}/`;
+    link.textContent = params.get('pay') === '1' ? 'Review your quote and pay' : 'View your request';
+    ready.hidden = false;
+  }
+</script>
 
 <style>
   .rqt {
@@ -100,6 +115,23 @@ const phoneHref = 'tel:3109042655';
     font-size: clamp(1.7rem, 4vw, 2.15rem);
     font-weight: 700;
     letter-spacing: -0.03em;
+  }
+
+  .rqt__ready {
+    margin: 1rem 0 0;
+  }
+
+  .rqt__ready a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0.7rem 1.2rem;
+    border-radius: 999px;
+    background: var(--print-red);
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
   }
 
   .rqt__lede {

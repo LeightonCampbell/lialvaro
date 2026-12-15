@@ -19,7 +19,7 @@ export function quotePublicToken(): string {
 export function dollarsToCents(value: unknown): number | null {
   const raw = String(value ?? '').trim().replace(/[$,]/g, '');
   if (!raw) return 0;
-  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return null;
+  if (!/^-?\d+(\.\d{1,2})?$/.test(raw)) return null;
   return Math.round(Number(raw) * 100);
 }
 

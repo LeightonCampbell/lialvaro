@@ -64,7 +64,18 @@ const storeOptions = listStores()
       </div>
       <div class="copy">
         <h1>{product.name}</h1>
-        <p class="vendor">Design by <strong>{product.vendor.name}</strong></p>
+        <p class="vendor">
+          {
+            product.category === 'blanks'
+              ? 'Blank garment. Brand to be confirmed — colors are stand-ins.'
+              : (
+                  <>
+                    Design by <strong>{product.vendor.name}</strong>
+                  </>
+                )
+          }
+        </p>
+        {product.category === 'blanks' ? <p class="note">3XL, 4XL, and 5XL are $2 more per piece.</p> : null}
         <p class="price" id="pdpPrice">{formatUsd(defaultVariant.retailPriceCents)}</p>
         <p>{product.description}</p>
         {sameDay ? <p class="note">{sameDay}</p> : null}

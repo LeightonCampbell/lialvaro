@@ -19,6 +19,17 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
       <ul class="lines" id="lineList" hidden></ul>
       <div class="summary" id="summary" hidden>
         <p class="total">Subtotal: <strong id="subtotal">$0.00</strong></p>
+        <fieldset class="fulfillment">
+          <legend>Delivery</legend>
+          <label>
+            <input type="radio" name="fulfillment" value="ship" checked />
+            Ship — shipping calculated at fulfillment
+          </label>
+          <label>
+            <input type="radio" name="fulfillment" value="pickup" />
+            Pickup in Los Angeles — free
+          </label>
+        </fieldset>
         <label class="same-day" id="sameDayRow">
           <input type="checkbox" id="sameDay" />
           <span id="sameDayLabel">Request same-day (up to 12 pcs, before 11am PT, LA ZIPs — we confirm after address)</span>
@@ -28,7 +39,8 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
           <Button variant="ghost" href="/shop/">Continue shopping</Button>
         </div>
         <p class="error" id="cartError" hidden></p>
-        <p class="hint">Tax and shipping calculated at checkout. Questions? {phone}</p>
+        <p class="hint" id="fulfillmentHint">Shipping is calculated at fulfillment. Tax is calculated at checkout.</p>
+        <p class="hint">Questions? {phone}</p>
       </div>
     </div>
   </div>
@@ -36,7 +48,7 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
 
 <script>
   import { readCart, setQuantity, clearCart, cartCount, type CartLine } from '../../scripts/cart.ts';
-  import { teeUnitCents } from '../../lib/design-studio.ts';
+  import { DESIGN_STUDIO_METHOD, printedUnitCents, type Garment } from '../../lib/print-pricing.ts';
   import { track } from '../../scripts/analytics.ts';
 
   type CatalogVariant = {
@@ -70,15 +82,20 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
   }
 
   function lineUnitCents(line: CartLine, lines: CartLine[], catalogCents: number, vendorId = '') {
-    if (line.studioPrice !== 'tee' || !line.designId) return storeUnit(line, catalogCents, vendorId);
+    const garment: Garment | null = line.studioPrice === 'hoodie' ? 'hoodie' : line.studioPrice === 'tee' ? 'tee' : null;
+    if (!garment || !line.designId) return storeUnit(line, catalogCents, vendorId);
     const total = lines
-      .filter((entry) => entry.designId === line.designId && entry.studioPrice === 'tee')
+      .filter((entry) => entry.designId === line.designId && (entry.studioPrice === 'tee' || entry.studioPrice === 'hoodie'))
       .reduce((sum, entry) => sum + entry.quantity, 0);
-    return teeUnitCents({
-      totalPieces: total,
-      size: line.size ?? '',
-      printPositions: line.printPositions ?? 1,
-    });
+    return (
+      printedUnitCents({
+        garment,
+        method: DESIGN_STUDIO_METHOD,
+        totalPieces: total,
+        size: line.size || 'M',
+        positions: Math.max(1, Math.min(2, line.printPositions ?? 1)),
+      }) ?? catalogCents
+    );
   }
 
   function render() {
@@ -134,6 +151,14 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
       .join('');
 
     subtotalEl.textContent = money(subtotal);
+    const fulfillment = document.querySelector<HTMLInputElement>('input[name="fulfillment"]:checked');
+    const hint = document.getElementById('fulfillmentHint');
+    if (hint) {
+      hint.textContent =
+        fulfillment?.value === 'pickup'
+          ? 'Local pickup is free. Tax is calculated at checkout.'
+          : 'Shipping is calculated at fulfillment. Tax is calculated at checkout.';
+    }
 
     const sameDayInput = document.getElementById('sameDay');
     const sameDayLabel = document.getElementById('sameDayLabel');
@@ -192,12 +217,14 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
     }
     try {
       const sameDay = document.getElementById('sameDay');
+      const fulfillment = document.querySelector<HTMLInputElement>('input[name="fulfillment"]:checked');
       const res = await fetch('/api/create-checkout-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           items,
           sameDayRequested: sameDay instanceof HTMLInputElement && sameDay.checked,
+          fulfillment: fulfillment?.value === 'pickup' ? 'pickup' : 'ship',
         }),
       });
       const raw = await res.text();
@@ -223,6 +250,10 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
         btn.textContent = 'Checkout';
       }
     }
+  });
+
+  document.querySelectorAll('input[name="fulfillment"]').forEach((input) => {
+    input.addEventListener('change', () => render());
   });
 
   await loadCatalog();
@@ -307,6 +338,24 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
     gap: 0.5rem;
     align-items: flex-start;
     margin: 0.75rem 0;
+    font-size: var(--text-sm);
+  }
+  .fulfillment {
+    margin: 0.75rem 0 0;
+    padding: 0;
+    border: 0;
+    display: grid;
+    gap: 0.4rem;
+  }
+  .fulfillment legend {
+    font-size: var(--text-sm);
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+  }
+  .fulfillment label {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
     font-size: var(--text-sm);
   }
 </style>

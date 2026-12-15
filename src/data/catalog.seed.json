@@ -1,7 +1,7 @@
 {
   "syncedAt": null,
   "source": "seed",
-  "notes": "Store listings are vendor designs. LiAlvaro fulfills; vendorCutBps is the partner share of retail. Default retail: tees $24.95, hoodies $34.95, caps $19.95 unless a variant is priced differently.",
+  "notes": "Store listings are vendor designs plus unprinted blanks. LiAlvaro fulfills. Blank brand and colors are stand-ins until the supplier is named. Blank prices come from the print price list.",
   "vendors": [
     {
       "id": "vnd_studio_north",
@@ -14,6 +14,12 @@
       "slug": "eastside-ink",
       "name": "Eastside Ink",
       "email": "eastside@example.com"
+    },
+    {
+      "id": "vnd_lialvaro_blanks",
+      "slug": "lialvaro-blanks",
+      "name": "LiAlvaro Blanks",
+      "email": null
     }
   ],
   "products": [
@@ -210,6 +216,1020 @@
           "lane": "local",
           "blankCostCents": 750,
           "retailPriceCents": 2495
+        }
+      ]
+    },
+    {
+      "id": "prd_blank_tee",
+      "slug": "blank-tee",
+      "name": "Blank Tee",
+      "description": "Blank classic tee, sold unprinted. Brand to be confirmed. Colors shown are stand-ins until the blank supplier is named.",
+      "category": "blanks",
+      "garment": "tee",
+      "vendorId": "vnd_lialvaro_blanks",
+      "vendorCutBps": 0,
+      "blankCostCents": 500,
+      "imageUrl": "/studio/tee-front.jpg",
+      "hoverImageUrl": null,
+      "galleryUrls": [
+        "/studio/tee-front.jpg"
+      ],
+      "variants": [
+        {
+          "id": "var_blank_tee_s_black",
+          "sku": "BLK-TEE-S-BLK",
+          "name": "Blank Tee / S / Black",
+          "size": "S",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_s_white",
+          "sku": "BLK-TEE-S-WHT",
+          "name": "Blank Tee / S / White",
+          "size": "S",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_s_navy",
+          "sku": "BLK-TEE-S-NVY",
+          "name": "Blank Tee / S / Navy",
+          "size": "S",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_s_grey",
+          "sku": "BLK-TEE-S-GRY",
+          "name": "Blank Tee / S / Grey",
+          "size": "S",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_m_black",
+          "sku": "BLK-TEE-M-BLK",
+          "name": "Blank Tee / M / Black",
+          "size": "M",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_m_white",
+          "sku": "BLK-TEE-M-WHT",
+          "name": "Blank Tee / M / White",
+          "size": "M",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_m_navy",
+          "sku": "BLK-TEE-M-NVY",
+          "name": "Blank Tee / M / Navy",
+          "size": "M",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_m_grey",
+          "sku": "BLK-TEE-M-GRY",
+          "name": "Blank Tee / M / Grey",
+          "size": "M",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_l_black",
+          "sku": "BLK-TEE-L-BLK",
+          "name": "Blank Tee / L / Black",
+          "size": "L",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_l_white",
+          "sku": "BLK-TEE-L-WHT",
+          "name": "Blank Tee / L / White",
+          "size": "L",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_l_navy",
+          "sku": "BLK-TEE-L-NVY",
+          "name": "Blank Tee / L / Navy",
+          "size": "L",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_l_grey",
+          "sku": "BLK-TEE-L-GRY",
+          "name": "Blank Tee / L / Grey",
+          "size": "L",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_xl_black",
+          "sku": "BLK-TEE-XL-BLK",
+          "name": "Blank Tee / XL / Black",
+          "size": "XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_xl_white",
+          "sku": "BLK-TEE-XL-WHT",
+          "name": "Blank Tee / XL / White",
+          "size": "XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_xl_navy",
+          "sku": "BLK-TEE-XL-NVY",
+          "name": "Blank Tee / XL / Navy",
+          "size": "XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_xl_grey",
+          "sku": "BLK-TEE-XL-GRY",
+          "name": "Blank Tee / XL / Grey",
+          "size": "XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_2xl_black",
+          "sku": "BLK-TEE-2XL-BLK",
+          "name": "Blank Tee / 2XL / Black",
+          "size": "2XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_2xl_white",
+          "sku": "BLK-TEE-2XL-WHT",
+          "name": "Blank Tee / 2XL / White",
+          "size": "2XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_2xl_navy",
+          "sku": "BLK-TEE-2XL-NVY",
+          "name": "Blank Tee / 2XL / Navy",
+          "size": "2XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_2xl_grey",
+          "sku": "BLK-TEE-2XL-GRY",
+          "name": "Blank Tee / 2XL / Grey",
+          "size": "2XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 500,
+          "retailPriceCents": 500
+        },
+        {
+          "id": "var_blank_tee_3xl_black",
+          "sku": "BLK-TEE-3XL-BLK",
+          "name": "Blank Tee / 3XL / Black",
+          "size": "3XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 700,
+          "retailPriceCents": 700
+        },
+        {
+          "id": "var_blank_tee_3xl_white",
+          "sku": "BLK-TEE-3XL-WHT",
+          "name": "Blank Tee / 3XL / White",
+          "size": "3XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 700,
+          "retailPriceCents": 700
+        },
+        {
+          "id": "var_blank_tee_3xl_navy",
+          "sku": "BLK-TEE-3XL-NVY",
+          "name": "Blank Tee / 3XL / Navy",
+          "size": "3XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 700,
+          "retailPriceCents": 700
+        },
+        {
+          "id": "var_blank_tee_3xl_grey",
+          "sku": "BLK-TEE-3XL-GRY",
+          "name": "Blank Tee / 3XL / Grey",
+          "size": "3XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 700,
+          "retailPriceCents": 700
+        },
+        {
+          "id": "var_blank_tee_4xl_black",
+          "sku": "BLK-TEE-4XL-BLK",
+          "name": "Blank Tee / 4XL / Black",
+          "size": "4XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 700,
+          "retailPriceCents": 700
+        },
+        {
+          "id": "var_blank_tee_4xl_white",
+          "sku": "BLK-TEE-4XL-WHT",
+          "name": "Blank Tee / 4XL / White",
+          "size": "4XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 700,
+          "retailPriceCents": 700
+        },
+        {
+          "id": "var_blank_tee_4xl_navy",
+          "sku": "BLK-TEE-4XL-NVY",
+          "name": "Blank Tee / 4XL / Navy",
+          "size": "4XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 700,
+          "retailPriceCents": 700
+        },
+        {
+          "id": "var_blank_tee_4xl_grey",
+          "sku": "BLK-TEE-4XL-GRY",
+          "name": "Blank Tee / 4XL / Grey",
+          "size": "4XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 700,
+          "retailPriceCents": 700
+        },
+        {
+          "id": "var_blank_tee_5xl_black",
+          "sku": "BLK-TEE-5XL-BLK",
+          "name": "Blank Tee / 5XL / Black",
+          "size": "5XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 700,
+          "retailPriceCents": 700
+        },
+        {
+          "id": "var_blank_tee_5xl_white",
+          "sku": "BLK-TEE-5XL-WHT",
+          "name": "Blank Tee / 5XL / White",
+          "size": "5XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 700,
+          "retailPriceCents": 700
+        },
+        {
+          "id": "var_blank_tee_5xl_navy",
+          "sku": "BLK-TEE-5XL-NVY",
+          "name": "Blank Tee / 5XL / Navy",
+          "size": "5XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 700,
+          "retailPriceCents": 700
+        },
+        {
+          "id": "var_blank_tee_5xl_grey",
+          "sku": "BLK-TEE-5XL-GRY",
+          "name": "Blank Tee / 5XL / Grey",
+          "size": "5XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 700,
+          "retailPriceCents": 700
+        }
+      ]
+    },
+    {
+      "id": "prd_blank_sweater",
+      "slug": "blank-sweater",
+      "name": "Blank Sweater",
+      "description": "Blank crewneck sweatshirt, sold unprinted. Brand to be confirmed. Colors shown are stand-ins until the blank supplier is named.",
+      "category": "blanks",
+      "garment": "sweater",
+      "vendorId": "vnd_lialvaro_blanks",
+      "vendorCutBps": 0,
+      "blankCostCents": 1000,
+      "imageUrl": "/images/products/blank-sweater.svg",
+      "hoverImageUrl": null,
+      "galleryUrls": [
+        "/images/products/blank-sweater.svg"
+      ],
+      "variants": [
+        {
+          "id": "var_blank_sweater_s_black",
+          "sku": "BLK-SWT-S-BLK",
+          "name": "Blank Sweater / S / Black",
+          "size": "S",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_s_white",
+          "sku": "BLK-SWT-S-WHT",
+          "name": "Blank Sweater / S / White",
+          "size": "S",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_s_navy",
+          "sku": "BLK-SWT-S-NVY",
+          "name": "Blank Sweater / S / Navy",
+          "size": "S",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_s_grey",
+          "sku": "BLK-SWT-S-GRY",
+          "name": "Blank Sweater / S / Grey",
+          "size": "S",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_m_black",
+          "sku": "BLK-SWT-M-BLK",
+          "name": "Blank Sweater / M / Black",
+          "size": "M",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_m_white",
+          "sku": "BLK-SWT-M-WHT",
+          "name": "Blank Sweater / M / White",
+          "size": "M",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_m_navy",
+          "sku": "BLK-SWT-M-NVY",
+          "name": "Blank Sweater / M / Navy",
+          "size": "M",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_m_grey",
+          "sku": "BLK-SWT-M-GRY",
+          "name": "Blank Sweater / M / Grey",
+          "size": "M",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_l_black",
+          "sku": "BLK-SWT-L-BLK",
+          "name": "Blank Sweater / L / Black",
+          "size": "L",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_l_white",
+          "sku": "BLK-SWT-L-WHT",
+          "name": "Blank Sweater / L / White",
+          "size": "L",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_l_navy",
+          "sku": "BLK-SWT-L-NVY",
+          "name": "Blank Sweater / L / Navy",
+          "size": "L",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_l_grey",
+          "sku": "BLK-SWT-L-GRY",
+          "name": "Blank Sweater / L / Grey",
+          "size": "L",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_xl_black",
+          "sku": "BLK-SWT-XL-BLK",
+          "name": "Blank Sweater / XL / Black",
+          "size": "XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_xl_white",
+          "sku": "BLK-SWT-XL-WHT",
+          "name": "Blank Sweater / XL / White",
+          "size": "XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_xl_navy",
+          "sku": "BLK-SWT-XL-NVY",
+          "name": "Blank Sweater / XL / Navy",
+          "size": "XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_xl_grey",
+          "sku": "BLK-SWT-XL-GRY",
+          "name": "Blank Sweater / XL / Grey",
+          "size": "XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_2xl_black",
+          "sku": "BLK-SWT-2XL-BLK",
+          "name": "Blank Sweater / 2XL / Black",
+          "size": "2XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_2xl_white",
+          "sku": "BLK-SWT-2XL-WHT",
+          "name": "Blank Sweater / 2XL / White",
+          "size": "2XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_2xl_navy",
+          "sku": "BLK-SWT-2XL-NVY",
+          "name": "Blank Sweater / 2XL / Navy",
+          "size": "2XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_2xl_grey",
+          "sku": "BLK-SWT-2XL-GRY",
+          "name": "Blank Sweater / 2XL / Grey",
+          "size": "2XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1000,
+          "retailPriceCents": 1000
+        },
+        {
+          "id": "var_blank_sweater_3xl_black",
+          "sku": "BLK-SWT-3XL-BLK",
+          "name": "Blank Sweater / 3XL / Black",
+          "size": "3XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_sweater_3xl_white",
+          "sku": "BLK-SWT-3XL-WHT",
+          "name": "Blank Sweater / 3XL / White",
+          "size": "3XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_sweater_3xl_navy",
+          "sku": "BLK-SWT-3XL-NVY",
+          "name": "Blank Sweater / 3XL / Navy",
+          "size": "3XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_sweater_3xl_grey",
+          "sku": "BLK-SWT-3XL-GRY",
+          "name": "Blank Sweater / 3XL / Grey",
+          "size": "3XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_sweater_4xl_black",
+          "sku": "BLK-SWT-4XL-BLK",
+          "name": "Blank Sweater / 4XL / Black",
+          "size": "4XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_sweater_4xl_white",
+          "sku": "BLK-SWT-4XL-WHT",
+          "name": "Blank Sweater / 4XL / White",
+          "size": "4XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_sweater_4xl_navy",
+          "sku": "BLK-SWT-4XL-NVY",
+          "name": "Blank Sweater / 4XL / Navy",
+          "size": "4XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_sweater_4xl_grey",
+          "sku": "BLK-SWT-4XL-GRY",
+          "name": "Blank Sweater / 4XL / Grey",
+          "size": "4XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_sweater_5xl_black",
+          "sku": "BLK-SWT-5XL-BLK",
+          "name": "Blank Sweater / 5XL / Black",
+          "size": "5XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_sweater_5xl_white",
+          "sku": "BLK-SWT-5XL-WHT",
+          "name": "Blank Sweater / 5XL / White",
+          "size": "5XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_sweater_5xl_navy",
+          "sku": "BLK-SWT-5XL-NVY",
+          "name": "Blank Sweater / 5XL / Navy",
+          "size": "5XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_sweater_5xl_grey",
+          "sku": "BLK-SWT-5XL-GRY",
+          "name": "Blank Sweater / 5XL / Grey",
+          "size": "5XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        }
+      ]
+    },
+    {
+      "id": "prd_blank_hoodie",
+      "slug": "blank-hoodie",
+      "name": "Blank Hoodie",
+      "description": "Blank pullover hoodie, sold unprinted. Brand to be confirmed. Colors shown are stand-ins until the blank supplier is named.",
+      "category": "blanks",
+      "garment": "hoodie",
+      "vendorId": "vnd_lialvaro_blanks",
+      "vendorCutBps": 0,
+      "blankCostCents": 1200,
+      "imageUrl": "/studio/hoodie-front.jpg",
+      "hoverImageUrl": null,
+      "galleryUrls": [
+        "/studio/hoodie-front.jpg"
+      ],
+      "variants": [
+        {
+          "id": "var_blank_hoodie_s_black",
+          "sku": "BLK-HOD-S-BLK",
+          "name": "Blank Hoodie / S / Black",
+          "size": "S",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_s_white",
+          "sku": "BLK-HOD-S-WHT",
+          "name": "Blank Hoodie / S / White",
+          "size": "S",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_s_navy",
+          "sku": "BLK-HOD-S-NVY",
+          "name": "Blank Hoodie / S / Navy",
+          "size": "S",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_s_grey",
+          "sku": "BLK-HOD-S-GRY",
+          "name": "Blank Hoodie / S / Grey",
+          "size": "S",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_m_black",
+          "sku": "BLK-HOD-M-BLK",
+          "name": "Blank Hoodie / M / Black",
+          "size": "M",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_m_white",
+          "sku": "BLK-HOD-M-WHT",
+          "name": "Blank Hoodie / M / White",
+          "size": "M",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_m_navy",
+          "sku": "BLK-HOD-M-NVY",
+          "name": "Blank Hoodie / M / Navy",
+          "size": "M",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_m_grey",
+          "sku": "BLK-HOD-M-GRY",
+          "name": "Blank Hoodie / M / Grey",
+          "size": "M",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_l_black",
+          "sku": "BLK-HOD-L-BLK",
+          "name": "Blank Hoodie / L / Black",
+          "size": "L",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_l_white",
+          "sku": "BLK-HOD-L-WHT",
+          "name": "Blank Hoodie / L / White",
+          "size": "L",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_l_navy",
+          "sku": "BLK-HOD-L-NVY",
+          "name": "Blank Hoodie / L / Navy",
+          "size": "L",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_l_grey",
+          "sku": "BLK-HOD-L-GRY",
+          "name": "Blank Hoodie / L / Grey",
+          "size": "L",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_xl_black",
+          "sku": "BLK-HOD-XL-BLK",
+          "name": "Blank Hoodie / XL / Black",
+          "size": "XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_xl_white",
+          "sku": "BLK-HOD-XL-WHT",
+          "name": "Blank Hoodie / XL / White",
+          "size": "XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_xl_navy",
+          "sku": "BLK-HOD-XL-NVY",
+          "name": "Blank Hoodie / XL / Navy",
+          "size": "XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_xl_grey",
+          "sku": "BLK-HOD-XL-GRY",
+          "name": "Blank Hoodie / XL / Grey",
+          "size": "XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_2xl_black",
+          "sku": "BLK-HOD-2XL-BLK",
+          "name": "Blank Hoodie / 2XL / Black",
+          "size": "2XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_2xl_white",
+          "sku": "BLK-HOD-2XL-WHT",
+          "name": "Blank Hoodie / 2XL / White",
+          "size": "2XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_2xl_navy",
+          "sku": "BLK-HOD-2XL-NVY",
+          "name": "Blank Hoodie / 2XL / Navy",
+          "size": "2XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_2xl_grey",
+          "sku": "BLK-HOD-2XL-GRY",
+          "name": "Blank Hoodie / 2XL / Grey",
+          "size": "2XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1200,
+          "retailPriceCents": 1200
+        },
+        {
+          "id": "var_blank_hoodie_3xl_black",
+          "sku": "BLK-HOD-3XL-BLK",
+          "name": "Blank Hoodie / 3XL / Black",
+          "size": "3XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1400,
+          "retailPriceCents": 1400
+        },
+        {
+          "id": "var_blank_hoodie_3xl_white",
+          "sku": "BLK-HOD-3XL-WHT",
+          "name": "Blank Hoodie / 3XL / White",
+          "size": "3XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1400,
+          "retailPriceCents": 1400
+        },
+        {
+          "id": "var_blank_hoodie_3xl_navy",
+          "sku": "BLK-HOD-3XL-NVY",
+          "name": "Blank Hoodie / 3XL / Navy",
+          "size": "3XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1400,
+          "retailPriceCents": 1400
+        },
+        {
+          "id": "var_blank_hoodie_3xl_grey",
+          "sku": "BLK-HOD-3XL-GRY",
+          "name": "Blank Hoodie / 3XL / Grey",
+          "size": "3XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1400,
+          "retailPriceCents": 1400
+        },
+        {
+          "id": "var_blank_hoodie_4xl_black",
+          "sku": "BLK-HOD-4XL-BLK",
+          "name": "Blank Hoodie / 4XL / Black",
+          "size": "4XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1400,
+          "retailPriceCents": 1400
+        },
+        {
+          "id": "var_blank_hoodie_4xl_white",
+          "sku": "BLK-HOD-4XL-WHT",
+          "name": "Blank Hoodie / 4XL / White",
+          "size": "4XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1400,
+          "retailPriceCents": 1400
+        },
+        {
+          "id": "var_blank_hoodie_4xl_navy",
+          "sku": "BLK-HOD-4XL-NVY",
+          "name": "Blank Hoodie / 4XL / Navy",
+          "size": "4XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1400,
+          "retailPriceCents": 1400
+        },
+        {
+          "id": "var_blank_hoodie_4xl_grey",
+          "sku": "BLK-HOD-4XL-GRY",
+          "name": "Blank Hoodie / 4XL / Grey",
+          "size": "4XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1400,
+          "retailPriceCents": 1400
+        },
+        {
+          "id": "var_blank_hoodie_5xl_black",
+          "sku": "BLK-HOD-5XL-BLK",
+          "name": "Blank Hoodie / 5XL / Black",
+          "size": "5XL",
+          "color": "Black",
+          "lane": "local",
+          "blankCostCents": 1400,
+          "retailPriceCents": 1400
+        },
+        {
+          "id": "var_blank_hoodie_5xl_white",
+          "sku": "BLK-HOD-5XL-WHT",
+          "name": "Blank Hoodie / 5XL / White",
+          "size": "5XL",
+          "color": "White",
+          "lane": "local",
+          "blankCostCents": 1400,
+          "retailPriceCents": 1400
+        },
+        {
+          "id": "var_blank_hoodie_5xl_navy",
+          "sku": "BLK-HOD-5XL-NVY",
+          "name": "Blank Hoodie / 5XL / Navy",
+          "size": "5XL",
+          "color": "Navy",
+          "lane": "local",
+          "blankCostCents": 1400,
+          "retailPriceCents": 1400
+        },
+        {
+          "id": "var_blank_hoodie_5xl_grey",
+          "sku": "BLK-HOD-5XL-GRY",
+          "name": "Blank Hoodie / 5XL / Grey",
+          "size": "5XL",
+          "color": "Grey",
+          "lane": "local",
+          "blankCostCents": 1400,
+          "retailPriceCents": 1400
         }
       ]
     }

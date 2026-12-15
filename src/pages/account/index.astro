@@ -238,7 +238,7 @@ if (session) {
 
 <script>
   import { addToCart } from '../../scripts/cart.ts';
-  import { getStudioConfig, isStudioTee } from '../../lib/design-studio.ts';
+  import { getStudioConfig } from '../../lib/design-studio.ts';
 
   const magicForm = document.getElementById('magicForm');
   magicForm?.addEventListener('submit', async (event) => {
@@ -302,7 +302,8 @@ if (session) {
       for (const line of body.lines) {
         const studioProduct = getStudioConfig().products.find((product) => product.variantId === line.variantId);
         addToCart(line.variantId, line.quantity, line.designId, line.size, {
-          studioPrice: isStudioTee(studioProduct) ? 'tee' : undefined,
+          studioPrice:
+            studioProduct?.shape === 'hoodie' ? 'hoodie' : studioProduct?.shape === 'tee' ? 'tee' : undefined,
           printPositions: line.printPositions,
           positions: line.positions,
         });

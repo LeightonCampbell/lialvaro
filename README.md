@@ -48,6 +48,6 @@ See `docs/OWNER_LOCKS.md`.
 
 Set the same names with `wrangler secret put` before a production deploy. Do not commit `.dev.vars`. Without `TURNSTILE_SECRET_KEY`, production quote and sign-in requests fail closed. Local dev skips Turnstile until both keys are set.
 
-Apply `migrations/0002_members.sql` and `migrations/0003_broker_quotes.sql` to the remote D1 database as part of that deploy. Local apply does not update production.
+Apply `migrations/0002_members.sql`, `migrations/0003_broker_quotes.sql`, and `migrations/0004_blank_apparel.sql` to the remote D1 database as part of that deploy. Local apply does not update production. `0004` adds unprinted blanks and an `orders.fulfillment` column (`ship` or `pickup`). Apply it before the Worker that writes `fulfillment` is deployed.
 
 D1 binding: `DB` in `wrangler.jsonc` (replace placeholder `database_id` before deploy).

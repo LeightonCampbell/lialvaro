@@ -9,7 +9,8 @@ const formFootnote = 'We usually respond to quote requests within one business h
 const noMinimums = claimText('no-minimums');
 const phone = '(310) 904-2655';
 
-const makeOptions = ['T-Shirts', 'Hats', 'Hoodies', 'Polo Shirts', 'Bags', 'Other'] as const;
+const makeOptions = ['T-Shirts', 'Sweaters', 'Hoodies', 'Hats', 'Polo Shirts', 'Bags', 'Other'] as const;
+const quoteSizes = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'] as const;
 const pieceRanges = [
   { value: '1-12', label: '1–12' },
   { value: '13-30', label: '13–30' },
@@ -37,6 +38,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
         <form class="rq-card" id="requestQuoteForm" action="/api/quotes" method="POST" novalidate>
           <input type="hidden" name="_subject" value="New Quote Request — LiAlvaro" />
           <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off" />
+          <input type="hidden" name="quote_mode" value="inquiry" data-quote-mode />
           {presetService ? <input type="hidden" name="service" value={presetService} /> : null}
 
           <header class="rq-card__head">
@@ -78,6 +80,104 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
               <input id="rq-other" name="project_description" type="text" data-other placeholder="e.g. event tote bags with a 2-color logo" />
             </div>
 
+            <div data-calculator hidden>
+              <input type="hidden" name="garment" value="" data-garment />
+              <input type="hidden" name="sizes_json" value="{}" data-sizes-json />
+              <input type="hidden" name="colors_per_position" value="" data-colors />
+
+              <div class="rq-field">
+                <label for="rq-color">Garment color</label>
+                <select id="rq-color" name="garment_color" data-garment-color>
+                  <option value="Black">Black</option>
+                  <option value="White">White</option>
+                  <option value="Navy">Navy</option>
+                  <option value="Grey">Grey</option>
+                  <option value="Other">Other / I’ll describe it</option>
+                </select>
+              </div>
+
+              <fieldset class="rq-fieldset">
+                <legend>Sizes*</legend>
+                <div class="rq-sizes">
+                  {
+                    quoteSizes.map((size) => (
+                      <label>
+                        {size}
+                        <input data-size-qty={size} type="number" min="0" step="1" inputmode="numeric" value="0" />
+                      </label>
+                    ))
+                  }
+                </div>
+                <p class="rq-hint">3XL and larger add $2 per piece. Quantities are combined for the price tier.</p>
+              </fieldset>
+
+              <fieldset class="rq-fieldset">
+                <legend>Print method*</legend>
+                <div class="rq-chips" role="radiogroup" aria-label="Print method">
+                  <label class="rq-chip"><input type="radio" name="print_method" value="dtf" /><span>DTF</span></label>
+                  <label class="rq-chip"><input type="radio" name="print_method" value="dtg" checked /><span>DTG</span></label>
+                  <label class="rq-chip"><input type="radio" name="print_method" value="screen" /><span>Screen</span></label>
+                </div>
+              </fieldset>
+
+              <fieldset class="rq-fieldset">
+                <legend>Print positions*</legend>
+                <div class="rq-chips" role="radiogroup" aria-label="Print positions">
+                  <label class="rq-chip"><input type="radio" name="positions" value="1" checked /><span>1 position</span></label>
+                  <label class="rq-chip"><input type="radio" name="positions" value="2" /><span>2 positions</span></label>
+                  <label class="rq-chip"><input type="radio" name="positions" value="specialty" /><span>Specialty</span></label>
+                </div>
+                <p class="rq-hint">Specialty means sleeves, a third location, oversized art, or a size we don’t list. We’ll price that with you.</p>
+              </fieldset>
+
+              <div data-screen-colors hidden>
+                <div class="rq-row">
+                  <div class="rq-field">
+                    <label for="rq-colors-1">Colors, position 1*</label>
+                    <input id="rq-colors-1" data-color-slot="0" type="number" min="1" step="1" inputmode="numeric" value="1" />
+                  </div>
+                  <div class="rq-field" data-second-color hidden>
+                    <label for="rq-colors-2">Colors, position 2*</label>
+                    <input id="rq-colors-2" data-color-slot="1" type="number" min="1" step="1" inputmode="numeric" value="1" />
+                  </div>
+                </div>
+                <p class="rq-hint">Screen printing starts at 24 pieces. Setup is $20 per color per position.</p>
+              </div>
+
+              <label class="rq-check">
+                <input type="checkbox" name="art_fee" value="yes" data-art-fee />
+                <span>I need design help or artwork cleanup (+$75)</span>
+              </label>
+              <label class="rq-check">
+                <input type="checkbox" name="customer_supplied" value="yes" data-customer-supplied />
+                <span>I’m supplying the garments (−$5 per piece, no blank charge)</span>
+              </label>
+              <div class="rq-field" data-supplied-material hidden>
+                <label for="rq-material">Garment material</label>
+                <input id="rq-material" name="blank_material" type="text" placeholder="e.g. 100% cotton tees" />
+              </div>
+
+              <fieldset class="rq-fieldset">
+                <legend>Turnaround*</legend>
+                <div class="rq-chips" role="radiogroup" aria-label="Turnaround">
+                  <label class="rq-chip"><input type="radio" name="turnaround" value="standard" checked /><span>Standard 5–7 days</span></label>
+                  <label class="rq-chip"><input type="radio" name="turnaround" value="rush" /><span>Rush 2–3 days</span></label>
+                  <label class="rq-chip"><input type="radio" name="turnaround" value="same_day" /><span>Same day</span></label>
+                </div>
+                <p class="rq-hint">Rush is +$100 and same-day is +$50. Both are DTG or DTF only, up to 24 pieces.</p>
+              </fieldset>
+
+              <fieldset class="rq-fieldset">
+                <legend>Delivery*</legend>
+                <div class="rq-chips" role="radiogroup" aria-label="Delivery">
+                  <label class="rq-chip"><input type="radio" name="fulfillment" value="ship" checked /><span>Ship</span></label>
+                  <label class="rq-chip"><input type="radio" name="fulfillment" value="pickup" /><span>Pickup (free)</span></label>
+                </div>
+                <p class="rq-hint">Shipping is calculated at fulfillment. It is not included in this total.</p>
+              </fieldset>
+            </div>
+
+            <div data-inquiry hidden>
             <fieldset class="rq-fieldset">
               <legend>How many pieces do you need?*</legend>
               <div class="rq-chips rq-chips--compact" role="radiogroup" aria-label="How many pieces do you need?">
@@ -115,6 +215,14 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
                 <input id="rq-date" name="need_by_date" type="date" data-date />
               </div>
             </fieldset>
+            </div>
+
+            <div class="rq-summary" data-quote-summary hidden aria-live="polite">
+              <p class="rq-summary__label">Your price</p>
+              <ul data-quote-lines></ul>
+              <div data-quote-totals></div>
+              <p class="rq-summary__note" data-quote-note></p>
+            </div>
 
             <button type="button" class="rq-submit" data-next>Continue</button>
             <p class="rq-footnote">{formFootnote}</p>
@@ -186,7 +294,9 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
 
       <aside class="rq-copy" aria-labelledby="rq-copy-title">
         <h2 id="rq-copy-title">Get your custom apparel quote fast</h2>
-        <p class="rq-copy__lede">Tell us what you need and we’ll send a custom price.</p>
+        <p class="rq-copy__lede">
+          Tees, sweaters, and hoodies are priced on this form. Hats, polos, bags, and other projects stay a custom quote.
+        </p>
         <ul class="rq-proof">
           <li>Free, no obligation quote.</li>
           {noMinimums ? <li>{noMinimums}</li> : null}
@@ -232,6 +342,8 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
 }
 
 <script>
+  import { bindQuoteCalculator } from '../../scripts/quote-calculator-ui.ts';
+
   const form = document.getElementById('requestQuoteForm');
   if (form instanceof HTMLFormElement) {
     const errorEl = form.querySelector('[data-error]');
@@ -246,6 +358,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
     const fileList = form.querySelector('[data-file-list]');
     const browse = form.querySelector('[data-browse]');
     let step = 1;
+    const calculator = bindQuoteCalculator(form);
 
     function setError(text: string) {
       if (!(errorEl instanceof HTMLElement)) return;
@@ -335,6 +448,16 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
       if (make.value === 'Other' && (!(other instanceof HTMLInputElement) || !other.value.trim())) {
         setError('Please describe your project.');
         other instanceof HTMLInputElement && other.focus();
+        return;
+      }
+      const quoteState = calculator.getState();
+      if (quoteState.mode === 'calculator') {
+        const result = quoteState.result;
+        if (!result || (!result.ok && !result.needsCustomQuote)) {
+          setError(result?.errors[0] || 'Complete the sizes and print options to see a price.');
+          return;
+        }
+        setStep(2);
         return;
       }
       if (!(range instanceof HTMLInputElement)) {
@@ -431,7 +554,16 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
         });
         if (res.ok) {
           window.dispatchEvent(new CustomEvent('lialvaro:quote-submitted'));
-          window.location.assign('/request-quote/thanks/');
+          let next = '/request-quote/thanks/';
+          try {
+            const body = (await res.json()) as { token?: string; payable?: boolean };
+            if (body.token && /^[a-f0-9]{36}$/.test(body.token)) {
+              next = `/request-quote/thanks/?token=${body.token}${body.payable ? '&pay=1' : ''}`;
+            }
+          } catch {
+            /* thanks page still confirms the request */
+          }
+          window.location.assign(next);
           return;
         }
         let message = 'Submission failed. Please try again.';
@@ -623,6 +755,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
   }
 
   .rq-field input,
+  .rq-field select,
   .rq-field textarea {
     box-sizing: border-box;
     width: 100%;
@@ -632,6 +765,100 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
     background: #f5f5f7;
     font: inherit;
     color: var(--ink);
+  }
+
+  .rq-sizes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .rq-sizes label {
+    display: grid;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #6e6e73;
+  }
+
+  .rq-sizes input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.45rem;
+    border: 1.5px solid #e5e5ea;
+    border-radius: 10px;
+    background: #f5f5f7;
+    font: inherit;
+    color: var(--ink);
+  }
+
+  .rq-hint {
+    margin: 0.45rem 0 0;
+    color: #6e6e73;
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+
+  .rq-check {
+    display: flex;
+    gap: 0.55rem;
+    align-items: flex-start;
+    margin: 0 0 0.75rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+  }
+
+  .rq-summary {
+    margin: 0 0 1rem;
+    padding: 0.9rem 1rem;
+    border-radius: 14px;
+    background: #f7f7f8;
+    border: 1px solid #e5e5ea;
+  }
+
+  .rq-summary__label {
+    margin: 0 0 0.45rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8e8e93;
+  }
+
+  .rq-summary :global(ul) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .rq-summary :global(li) {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: 0.9rem;
+  }
+
+  .rq-summary :global(li strong) {
+    white-space: nowrap;
+  }
+
+  .rq-summary [data-quote-totals] {
+    margin-top: 0.55rem;
+    font-weight: 700;
+  }
+
+  .rq-summary [data-quote-totals] p {
+    margin: 0.15rem 0;
+  }
+
+  .rq-summary__note {
+    margin: 0.55rem 0 0;
+    color: #3a3a3c;
+    font-size: 0.85rem;
+    line-height: 1.4;
   }
 
   .rq-row {

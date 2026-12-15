@@ -29,6 +29,7 @@ export async function createPaidOrderFromStripe(opts: {
   shipping?: unknown;
   lines: CheckoutLine[];
   sameDayRequested?: boolean;
+  fulfillment?: 'ship' | 'pickup';
 }): Promise<{ orderId: string; trackingCode: string }> {
   const orderId = newId('ord');
   const trackingCode = buildTrackingCode();
@@ -43,7 +44,11 @@ export async function createPaidOrderFromStripe(opts: {
     0,
   );
   const pieceCount = items.reduce((sum, i) => sum + i.line.quantity, 0);
-  const shippingJson = opts.shipping ? JSON.stringify(opts.shipping) : null;
+  const fulfillment = opts.fulfillment === 'pickup' ? 'pickup' : 'ship';
+  const shippingJson = JSON.stringify({
+    method: fulfillment,
+    details: opts.shipping ?? null,
+  });
   const zip =
     opts.shipping && typeof opts.shipping === 'object' && opts.shipping !== null
       ? String(
@@ -68,20 +73,21 @@ export async function createPaidOrderFromStripe(opts: {
       .prepare(
         `INSERT INTO orders (
           id, email, status, currency, subtotal_cents, shipping_cents, tax_cents, total_cents,
-          stripe_session_id, stripe_payment_intent, shipping_json, same_day_requested, tracking_code
-        ) VALUES (?, ?, 'paid', 'usd', ?, 0, 0, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        orderId,
-        opts.email ?? null,
-        subtotal,
-        opts.amountTotal ?? subtotal,
-        opts.stripeSessionId,
-        opts.paymentIntent ?? null,
-        shippingJson,
-        opts.sameDayRequested ? 1 : 0,
-        trackingCode,
-      )
+          stripe_session_id, stripe_payment_intent, shipping_json, same_day_requested, tracking_code, fulfillment
+        ) VALUES (?, ?, 'paid', 'usd', ?, 0, 0, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      orderId,
+      opts.email ?? null,
+      subtotal,
+      opts.amountTotal ?? subtotal,
+      opts.stripeSessionId,
+      opts.paymentIntent ?? null,
+      shippingJson,
+      opts.sameDayRequested ? 1 : 0,
+      trackingCode,
+      fulfillment,
+    )
       .run();
 
     for (const item of items) {

@@ -33,9 +33,7 @@ const categories = [
       {
         id: 'minimum',
         question: "What's the minimum order quantity?",
-        answer: noMinimums
-          ? `${noMinimums} You can order a single shirt! That said, you benefit significantly at 12+ pieces due to bulk pricing on screen printing.`
-          : 'Ask us about quantity for your project.',
+        answer: noMinimums ?? 'Ask us about quantity for your project.',
       },
     ],
   },

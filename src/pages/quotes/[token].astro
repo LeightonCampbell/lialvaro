@@ -19,6 +19,7 @@ type QuoteRow = {
   total_cents: number;
   deposit_cents: number;
   tracking_code: string | null;
+  payload_json: string | null;
 };
 
 let quote: QuoteRow | null = null;
@@ -26,7 +27,7 @@ let lines: Array<{ label: string; quantity: number; unit_cents: number }> = [];
 if (db && valid) {
   quote = await db
     .prepare(
-      `SELECT id, name, status, total_cents, deposit_cents, tracking_code FROM quotes WHERE public_token = ?`,
+      `SELECT id, name, status, total_cents, deposit_cents, tracking_code, payload_json FROM quotes WHERE public_token = ?`,
     )
     .bind(token)
     .first<QuoteRow>();
@@ -40,8 +41,22 @@ if (db && valid) {
 }
 
 const due = quote ? amountDueCents(quote.total_cents, quote.deposit_cents) : 0;
-const balance = quote && quote.deposit_cents > 0 ? Math.max(0, quote.total_cents - quote.deposit_cents) : 0;
+const partial = Boolean(quote && quote.deposit_cents > 0 && quote.deposit_cents < quote.total_cents);
+const balance = partial ? Math.max(0, quote!.total_cents - quote!.deposit_cents) : 0;
 const payable = quote?.status === 'quoted' && due >= 50;
+let pricingNote = '';
+if (quote?.payload_json) {
+  try {
+    const payload = JSON.parse(quote.payload_json) as {
+      pricing?: { shippingLabel?: string; turnaround?: string; needsCustomQuote?: boolean };
+    };
+    const bits = [payload.pricing?.turnaround, payload.pricing?.shippingLabel].filter(Boolean);
+    if (payload.pricing?.needsCustomQuote) bits.unshift('We’ll contact you with pricing for this one.');
+    pricingNote = bits.join(' · ');
+  } catch {
+    pricingNote = '';
+  }
+}
 ---
 
 <Layout title="Your quote" description="Review your LiAlvaro quote." noindex={true}>
@@ -88,13 +103,13 @@ const payable = quote?.status === 'quoted' && due >= 50;
           {
             quote.status !== 'open' ? (
               <p class="due">
-                {quote.deposit_cents > 0 ? 'Due now' : 'Total'} {formatUsd(due)}
-                {balance > 0 && (quote.status === 'paid' || quote.status === 'tracked' || quote.status === 'delivered')
-                  ? ` · Balance remaining ${formatUsd(balance)}`
-                  : ''}
+                {partial ? 'Due now' : 'Total'} {formatUsd(due)}
+                {balance > 0 ? ` · Balance ${formatUsd(balance)}` : ''}
               </p>
             ) : null
           }
+
+          {pricingNote ? <p>{pricingNote}</p> : null}
 
           {
             payable ? (

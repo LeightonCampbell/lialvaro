@@ -193,6 +193,24 @@ const builderLines = lines.length ? lines : [{ label: '', quantity: 1, unit_cent
                 </dd>
               </div>
               <div><dt>Notes</dt><dd>{payload.notes || '—'}</dd></div>
+              {
+                payload.pricing ? (
+                  <>
+                    <div><dt>Turnaround</dt><dd>{payload.pricing.turnaround || '—'}</dd></div>
+                    <div><dt>Shipping</dt><dd>{payload.pricing.shippingLabel || '—'}</dd></div>
+                    <div>
+                      <dt>Calculator</dt>
+                      <dd>
+                        {payload.pricing.needsCustomQuote
+                          ? 'Needs a custom price'
+                          : payload.adminWaiveScreenSetup
+                            ? 'Screen setup waived'
+                            : 'Priced from the price list'}
+                      </dd>
+                    </div>
+                  </>
+                ) : null
+              }
             </dl>
           </section>
 
@@ -256,6 +274,15 @@ const builderLines = lines.length ? lines : [{ label: '', quantity: 1, unit_cent
                 <label>Deposit $ <input name="deposit" inputmode="decimal" value={(quote.deposit_cents / 100).toFixed(2)} /></label>
               </div>
               <div class="quote-actions">
+                {
+                  payload.calculatorInput?.method === 'screen' &&
+                  !payload.adminWaiveScreenSetup &&
+                  quote.status !== 'paid' &&
+                  quote.status !== 'tracked' &&
+                  quote.status !== 'delivered' ? (
+                    <button type="button" data-quote-action="waive-setup">Waive screen setup (repeat order)</button>
+                  ) : null
+                }
                 <button type="button" data-quote-action="save">Save</button>
                 <button type="button" data-quote-action="send">Email quote</button>
                 <button type="button" data-quote-action="record-payment">Record payment</button>

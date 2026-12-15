@@ -1,5 +1,15 @@
 import studio from '../data/design-studio.json';
+import { PRINT_PRICING } from '../data/print-pricing';
 import { getVariantById } from './catalog';
+import {
+  DESIGN_STUDIO_METHOD,
+  PRINTED_BIG_SIZE_UPCHARGE,
+  printedUnitCents,
+  tierFor,
+  tierLabel,
+  type Garment,
+} from './print-pricing';
+import { formatUsd } from './pricing';
 
 export type StudioPlacement = {
   label: string;
@@ -47,45 +57,80 @@ export function studioUnitPriceCents(productId: string): number {
   return variant?.retailPriceCents ?? 0;
 }
 
-/** Shop blanks stay at 20. Studio tees use the quantity breaks through 300+. */
+/** Caps and other non-tiered studio products stay at 20. Tees and hoodies follow the print price list. */
 export const STUDIO_QTY_MAX = 20;
 export const TEE_QTY_MAX = 999;
-
-const TEE_TIERS: { max: number; cents: number; label: string }[] = [
-  { max: 15, cents: 2400, label: '1–15' },
-  { max: 30, cents: 2100, label: '16–30' },
-  { max: 50, cents: 1800, label: '31–50' },
-  { max: 99, cents: 1500, label: '51–99' },
-  { max: 300, cents: 1200, label: '100–300' },
-  { max: Number.POSITIVE_INFINITY, cents: 1000, label: '300+' },
-];
-
-export const TEE_BIG_SIZE_CENTS = 300;
-export const TEE_SECOND_POSITION_CENTS = 700;
 
 export function isStudioTee(product: { shape?: string } | undefined): boolean {
   return product?.shape === 'tee';
 }
 
+/** Tees and hoodies use the shared print price list. Caps do not. */
+export function isStudioTiered(product: { shape?: string } | undefined): boolean {
+  return product?.shape === 'tee' || product?.shape === 'hoodie';
+}
+
+export function studioGarment(product: { shape?: string } | undefined): Garment | null {
+  if (product?.shape === 'hoodie') return 'hoodie';
+  if (product?.shape === 'tee') return 'tee';
+  return null;
+}
+
 export function teeQtyMax(product: { shape?: string } | undefined): number {
-  return isStudioTee(product) ? TEE_QTY_MAX : STUDIO_QTY_MAX;
+  return isStudioTiered(product) ? TEE_QTY_MAX : STUDIO_QTY_MAX;
 }
 
-/** 3XL, 4XL, and 5XL. */
-export function isBigTeeSize(size: string): boolean {
-  return /^(?:3|4|5)XL$/i.test(size.trim());
+export function studioPieceCents(
+  product: { shape?: string } | undefined,
+  input: { totalPieces: number; size: string; printPositions: number },
+): number | null {
+  const garment = studioGarment(product);
+  if (!garment) return null;
+  if (input.printPositions > 2) return null;
+  const size = input.size && input.size.trim() ? input.size : 'M';
+  return printedUnitCents({
+    garment,
+    method: DESIGN_STUDIO_METHOD,
+    totalPieces: Math.max(1, Math.floor(input.totalPieces) || 1),
+    size,
+    positions: Math.max(1, input.printPositions || 1),
+  });
 }
 
-export function teeTier(totalPieces: number): { cents: number; label: string } {
-  const qty = Math.max(1, Math.floor(totalPieces));
-  return TEE_TIERS.find((tier) => qty <= tier.max) ?? TEE_TIERS[TEE_TIERS.length - 1];
-}
-
-export function teeUnitCents(input: { totalPieces: number; size: string; printPositions: number }): number {
-  let cents = teeTier(input.totalPieces).cents;
-  if (isBigTeeSize(input.size)) cents += TEE_BIG_SIZE_CENTS;
-  if (input.printPositions >= 2) cents += TEE_SECOND_POSITION_CENTS;
-  return cents;
+export function studioPriceExplanation(
+  shape: string | undefined,
+  totalPieces: number,
+  positions: number,
+): string {
+  const garment = shape === 'hoodie' ? 'hoodie' : shape === 'tee' ? 'tee' : null;
+  if (!garment) return '';
+  const total = Math.max(1, Math.floor(totalPieces) || 1);
+  const tier = tierFor(DESIGN_STUDIO_METHOD, total);
+  if (!tier) return '';
+  const each = printedUnitCents({
+    garment,
+    method: DESIGN_STUDIO_METHOD,
+    totalPieces: total,
+    size: 'M',
+    positions: 1,
+  });
+  const noun = garment === 'hoodie' ? 'hoodies' : 'tees';
+  const parts = [
+    `${tierLabel(tier)} ${noun} are ${formatUsd(each ?? tier.firstCents)} each for one print position.`,
+  ];
+  if (PRINTED_BIG_SIZE_UPCHARGE) {
+    parts.push(`3XL and larger add ${formatUsd(PRINT_PRICING.bigSizeUpchargeCents)} on those pieces.`);
+  }
+  parts.push(
+    positions >= 2
+      ? `A second print position adds ${formatUsd(tier.secondCents)} to each piece. That fee is included.`
+      : `A second print position adds ${formatUsd(tier.secondCents)} to each piece.`,
+  );
+  if (garment === 'hoodie') {
+    parts.push(`Hoodies add ${formatUsd(PRINT_PRICING.printedGarmentAddCents.hoodie)} to the tee price.`);
+  }
+  parts.push('Design Studio uses direct-to-garment pricing.');
+  return parts.join(' ');
 }
 
 export function sideObjectCount(raw: unknown): number {

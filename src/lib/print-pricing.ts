@@ -1,0 +1,478 @@
+import { PRINT_PRICING, type BlankGarment, type PrintMethod } from '../data/print-pricing';
+
+export type Garment = BlankGarment;
+export type Method = PrintMethod;
+export type Turnaround = 'standard' | 'rush' | 'same_day';
+export type Fulfillment = 'ship' | 'pickup';
+export type Placement = 'standard' | 'specialty';
+
+export const SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'] as const;
+export type ApparelSize = (typeof SIZES)[number];
+
+export const PRINTED_BIG_SIZE_UPCHARGE = PRINT_PRICING.printedBigSizeUpcharge;
+export const STANDARD_DEPOSIT_BPS = PRINT_PRICING.standardDepositBps;
+export const DESIGN_STUDIO_METHOD: Method = PRINT_PRICING.designStudioMethod;
+/** Caps are not on the owner price list. Design Studio keeps the catalog price. */
+export const STUDIO_CAP_PRICING = 'catalog' as const;
+
+const SIZE_SET = new Set<string>(SIZES);
+const GARMENTS = new Set<string>(['tee', 'sweater', 'hoodie']);
+const METHODS = new Set<string>(['dtf', 'dtg', 'screen']);
+
+export type SizeMap = Partial<Record<ApparelSize, number>>;
+
+export type QuoteInput = {
+  garment: Garment;
+  method: Method;
+  sizes: SizeMap;
+  positions?: number;
+  placement?: Placement;
+  colorsPerPosition?: number[];
+  artFee?: boolean;
+  customerSupplied?: boolean;
+  turnaround?: Turnaround;
+  fulfillment?: Fulfillment;
+  /**
+   * Repeat-order screen setup waiver. Public quote requests must leave this
+   * false. Only the owner admin action may set it.
+   */
+  waiveScreenSetup?: boolean;
+};
+
+export type PriceLine = {
+  code: string;
+  label: string;
+  quantity: number;
+  unitCents: number;
+  totalCents: number;
+};
+
+export type PriceResult = {
+  ok: boolean;
+  needsCustomQuote: boolean;
+  payable: boolean;
+  errors: string[];
+  warnings: string[];
+  lines: PriceLine[];
+  subtotalCents: number;
+  totalCents: number;
+  depositCents: number;
+  balanceCents: number;
+  depositBps: number;
+  turnaround: Turnaround;
+  turnaroundLabel: string;
+  shippingLabel: string;
+  pieceCount: number;
+  method: Method | null;
+  garment: Garment | null;
+};
+
+export type CalculatorFields = {
+  garment?: string;
+  color?: string;
+  sizesJson?: string;
+  method?: string;
+  positions?: string;
+  placement?: string;
+  colorsPerPosition?: string;
+  artFee?: string;
+  customerSupplied?: string;
+  turnaround?: string;
+  fulfillment?: string;
+};
+
+const METHOD_LABEL: Record<Method, string> = {
+  dtf: 'DTF',
+  dtg: 'DTG',
+  screen: 'Screen print',
+};
+
+const GARMENT_LABEL: Record<Garment, string> = {
+  tee: 'tee',
+  sweater: 'sweater',
+  hoodie: 'hoodie',
+};
+
+const GARMENT_ADDON_LABEL: Record<Garment, string> = {
+  tee: 'Tee',
+  sweater: 'Sweater',
+  hoodie: 'Hoodie',
+};
+
+export function isBigSize(size: string): boolean {
+  return /^(?:3|4|5)XL$/i.test(size.trim());
+}
+
+export function blankUnitCents(garment: Garment, size: string): number {
+  const base = PRINT_PRICING.blankCents[garment];
+  return base + (isBigSize(size) ? PRINT_PRICING.bigSizeUpchargeCents : 0);
+}
+
+export function tierFor(method: Method, pieces: number) {
+  const qty = Math.floor(pieces);
+  return PRINT_PRICING.tiers[method].find((tier) => qty >= tier.min && (tier.max == null || qty <= tier.max));
+}
+
+export function tierLabel(tier: { min: number; max: number | null }): string {
+  if (tier.max == null) return `${tier.min}+`;
+  return `${tier.min}–${tier.max}`;
+}
+
+export function printedUnitCents(input: {
+  garment: Garment;
+  method: Method;
+  totalPieces: number;
+  size: string;
+  positions: number;
+  customerSupplied?: boolean;
+}): number | null {
+  if (!isKnownSize(input.size) || input.positions < 1 || input.positions > 2) return null;
+  const tier = tierFor(input.method, input.totalPieces);
+  if (!tier) return null;
+  let cents = tier.firstCents;
+  if (input.positions >= 2) cents += tier.secondCents;
+  if (!input.customerSupplied) cents += PRINT_PRICING.printedGarmentAddCents[input.garment];
+  if (input.customerSupplied) cents -= PRINT_PRICING.customerSuppliedDiscountCents;
+  if (isBigSize(input.size) && PRINTED_BIG_SIZE_UPCHARGE) cents += PRINT_PRICING.bigSizeUpchargeCents;
+  return cents;
+}
+
+function isKnownSize(size: string): boolean {
+  return SIZE_SET.has(size.trim().toUpperCase());
+}
+
+function emptyResult(partial: Partial<PriceResult> = {}): PriceResult {
+  return {
+    ok: false,
+    needsCustomQuote: false,
+    payable: false,
+    errors: [],
+    warnings: [],
+    lines: [],
+    subtotalCents: 0,
+    totalCents: 0,
+    depositCents: 0,
+    balanceCents: 0,
+    depositBps: STANDARD_DEPOSIT_BPS,
+    turnaround: 'standard',
+    turnaroundLabel: PRINT_PRICING.standardTurnaround,
+    shippingLabel: 'Shipping calculated at fulfillment',
+    pieceCount: 0,
+    method: null,
+    garment: null,
+    ...partial,
+  };
+}
+
+function line(code: string, label: string, quantity: number, unitCents: number): PriceLine {
+  return { code, label, quantity, unitCents, totalCents: quantity * unitCents };
+}
+
+function shippingLabel(fulfillment: Fulfillment): string {
+  return fulfillment === 'pickup' ? 'Pickup (free)' : 'Shipping calculated at fulfillment';
+}
+
+function normalizeSizes(raw: SizeMap | Record<string, unknown>): {
+  sizes: SizeMap;
+  unknown: string[];
+  invalid: boolean;
+} {
+  const sizes: SizeMap = {};
+  const unknown: string[] = [];
+  for (const [key, value] of Object.entries(raw ?? {})) {
+    if (value == null || value === '') continue;
+    const qty = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(qty) || qty === 0) {
+      if (value !== 0 && value !== '0') return { sizes: {}, unknown: [], invalid: true };
+      continue;
+    }
+    const size = key.trim().toUpperCase();
+    if (!Number.isInteger(qty) || qty < 0) return { sizes: {}, unknown: [], invalid: true };
+    if (!SIZE_SET.has(size)) {
+      unknown.push(size || key);
+      continue;
+    }
+    sizes[size as ApparelSize] = qty;
+  }
+  return { sizes, unknown, invalid: false };
+}
+
+function pieceCount(sizes: SizeMap): number {
+  return SIZES.reduce((sum, size) => sum + (sizes[size] ?? 0), 0);
+}
+
+function finish(
+  base: PriceResult,
+  lines: PriceLine[],
+  turnaround: Turnaround,
+  depositBps: number,
+): PriceResult {
+  const subtotalCents = lines
+    .filter((entry) => entry.code !== 'rush' && entry.code !== 'same_day')
+    .reduce((sum, entry) => sum + entry.totalCents, 0);
+  const totalCents = lines.reduce((sum, entry) => sum + entry.totalCents, 0);
+  const depositCents = Math.max(0, Math.round((totalCents * depositBps) / 10000));
+  const balanceCents = totalCents - depositCents;
+  const payable = totalCents >= 50 && depositCents >= 50;
+  return {
+    ...base,
+    ok: true,
+    payable,
+    lines,
+    subtotalCents,
+    totalCents,
+    depositCents,
+    balanceCents,
+    depositBps,
+    turnaround,
+  };
+}
+
+export function priceQuote(input: QuoteInput): PriceResult {
+  const garment = input.garment;
+  const method = input.method;
+  const placement: Placement = input.placement === 'specialty' ? 'specialty' : 'standard';
+  const positions = Math.floor(Number(input.positions ?? 1));
+  const turnaround: Turnaround =
+    input.turnaround === 'rush' || input.turnaround === 'same_day' ? input.turnaround : 'standard';
+  const fulfillment: Fulfillment = input.fulfillment === 'pickup' ? 'pickup' : 'ship';
+  const { sizes, unknown, invalid } = normalizeSizes(input.sizes ?? {});
+  const pieces = pieceCount(sizes);
+
+  const base = emptyResult({
+    method,
+    garment,
+    pieceCount: pieces,
+    turnaround,
+    turnaroundLabel:
+      turnaround === 'rush'
+        ? PRINT_PRICING.rush.label
+        : turnaround === 'same_day'
+          ? PRINT_PRICING.sameDay.label
+          : PRINT_PRICING.standardTurnaround,
+    shippingLabel: shippingLabel(fulfillment),
+  });
+
+  if (!GARMENTS.has(garment) || !METHODS.has(method)) {
+    return { ...base, errors: ['Choose a garment and a print method.'] };
+  }
+  if (invalid) return { ...base, errors: ['Quantities must be whole numbers.'] };
+  if (pieces < 1 && unknown.length === 0 && placement !== 'specialty' && positions <= 2) {
+    return { ...base, errors: ['Enter a quantity for at least one size.'] };
+  }
+  if (unknown.length || positions > 2 || placement === 'specialty') {
+    if (pieces < 1 && unknown.length === 0) {
+      return { ...base, errors: ['Enter a quantity for at least one size.'] };
+    }
+    return {
+      ...base,
+      needsCustomQuote: true,
+      warnings: ['This needs a custom quote. We’ll contact you with pricing.'],
+    };
+  }
+  if (!Number.isInteger(positions) || positions < 1) {
+    return { ...base, errors: ['Choose 1 or 2 print positions.'] };
+  }
+  if (pieces < 1) return { ...base, errors: ['Enter a quantity for at least one size.'] };
+  if (pieces > PRINT_PRICING.maxPieces) {
+    return { ...base, errors: [`Orders over ${PRINT_PRICING.maxPieces} pieces need a custom quote.`] };
+  }
+  for (const qty of Object.values(sizes)) {
+    if (!Number.isInteger(qty) || (qty ?? 0) < 0) {
+      return { ...base, errors: ['Quantities must be whole numbers.'] };
+    }
+  }
+
+  if (method === 'screen' && pieces < PRINT_PRICING.screenMinimumPieces) {
+    return {
+      ...base,
+      errors: [`Screen printing starts at ${PRINT_PRICING.screenMinimumPieces} pieces.`],
+    };
+  }
+
+  const tier = tierFor(method, pieces);
+  if (!tier) return { ...base, errors: ['That quantity is not on the price list.'] };
+
+  const colorSlots = positions;
+  const colors = Array.from({ length: colorSlots }, (_, index) =>
+    Math.floor(Number(input.colorsPerPosition?.[index] ?? 0)),
+  );
+  if (method === 'screen') {
+    if (colors.some((count) => !Number.isInteger(count) || count < 1)) {
+      return { ...base, errors: ['Enter the number of ink colors for each screen position.'] };
+    }
+    if (colors.some((count) => count > PRINT_PRICING.maxColorsPerPosition)) {
+      return { ...base, errors: ['That color count needs a custom quote.'] };
+    }
+  }
+
+  const rushRule = turnaround === 'rush' ? PRINT_PRICING.rush : turnaround === 'same_day' ? PRINT_PRICING.sameDay : null;
+  if (rushRule) {
+    const allowed = (rushRule.methods as readonly string[]).includes(method);
+    if (!allowed || pieces > rushRule.maxPieces) {
+      const name = turnaround === 'rush' ? 'Rush (2–3 business days)' : 'Same-day';
+      return {
+        ...base,
+        errors: [`${name} is only available for DTG and DTF, up to ${rushRule.maxPieces} pieces.`],
+      };
+    }
+  }
+
+  const lines: PriceLine[] = [];
+  for (const size of SIZES) {
+    const qty = sizes[size] ?? 0;
+    if (qty < 1) continue;
+    lines.push(
+      line(
+        'print',
+        `${METHOD_LABEL[method]} ${GARMENT_LABEL[garment]}, ${size}, 1 position`,
+        qty,
+        tier.firstCents,
+      ),
+    );
+  }
+
+  const addon = input.customerSupplied ? 0 : PRINT_PRICING.printedGarmentAddCents[garment];
+  if (addon > 0) {
+    lines.push(line('garment_addon', GARMENT_ADDON_LABEL[garment], pieces, addon));
+  }
+
+  if (positions >= 2) {
+    lines.push(
+      line('second_position', 'Second print position', pieces, tier.secondCents),
+    );
+  }
+
+  const bigQty = SIZES.filter((size) => isBigSize(size)).reduce((sum, size) => sum + (sizes[size] ?? 0), 0);
+  if (bigQty > 0 && PRINTED_BIG_SIZE_UPCHARGE) {
+    lines.push(line('big_size', '3XL and larger', bigQty, PRINT_PRICING.bigSizeUpchargeCents));
+  }
+
+  if (input.customerSupplied) {
+    lines.push(
+      line(
+        'customer_supplied',
+        'Customer-supplied garments',
+        pieces,
+        -PRINT_PRICING.customerSuppliedDiscountCents,
+      ),
+    );
+  }
+
+  const warnings: string[] = [];
+  if (method === 'screen') {
+    const colorCount = colors.reduce((sum, count) => sum + count, 0);
+    if (input.waiveScreenSetup) {
+      warnings.push('Screen setup waived for a repeat order.');
+    } else {
+      lines.push(
+        line(
+          'screen_setup',
+          `Screen setup (${colorCount} ${colorCount === 1 ? 'color' : 'colors'} across ${positions} ${positions === 1 ? 'position' : 'positions'})`,
+          colorCount,
+          PRINT_PRICING.screenSetupCentsPerColor,
+        ),
+      );
+    }
+  }
+
+  if (input.artFee) {
+    lines.push(line('art_fee', 'Artwork design or cleanup', 1, PRINT_PRICING.artFeeCents));
+  }
+
+  let depositBps: number = STANDARD_DEPOSIT_BPS;
+  if (turnaround === 'rush') {
+    lines.push(line('rush', 'Rush turnaround (2–3 business days)', 1, PRINT_PRICING.rush.feeCents));
+    depositBps = PRINT_PRICING.rush.depositBps;
+    warnings.push('Rush orders require a 50% deposit now. The balance is due before pickup or delivery.');
+  } else if (turnaround === 'same_day') {
+    lines.push(line('same_day', 'Same-day turnaround', 1, PRINT_PRICING.sameDay.feeCents));
+    depositBps = PRINT_PRICING.sameDay.depositBps;
+    warnings.push('Same-day orders are paid in full before we start.');
+  } else if (STANDARD_DEPOSIT_BPS >= 10000) {
+    warnings.push('The full total is due when you accept this quote.');
+  } else if (STANDARD_DEPOSIT_BPS > 0) {
+    warnings.push('A deposit is due when you accept this quote. The balance is due before pickup or delivery.');
+  }
+
+  if (input.customerSupplied) {
+    warnings.push('You are supplying the garments, so this price is the print charge only.');
+  }
+  if (fulfillment === 'ship') {
+    warnings.push('Shipping is calculated at fulfillment and is not included.');
+  } else {
+    warnings.push('Local pickup is free.');
+  }
+
+  return finish({ ...base, warnings }, lines, turnaround, depositBps);
+}
+
+function flag(value: string | undefined): boolean {
+  const raw = (value ?? '').trim().toLowerCase();
+  return raw === '1' || raw === 'yes' || raw === 'true' || raw === 'on';
+}
+
+export function parseCalculatorFields(fields: CalculatorFields): {
+  input?: QuoteInput;
+  color?: string;
+  error?: string;
+} {
+  const garment = (fields.garment ?? '').trim().toLowerCase();
+  const method = (fields.method ?? '').trim().toLowerCase();
+  if (!GARMENTS.has(garment)) return { error: 'Choose a tee, sweater, or hoodie.' };
+  if (!METHODS.has(method)) return { error: 'Choose DTF, DTG, or screen print.' };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fields.sizesJson || '{}');
+  } catch {
+    return { error: 'Size quantities could not be read.' };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { error: 'Size quantities could not be read.' };
+  }
+
+  const positionRaw = (fields.positions ?? '').trim().toLowerCase();
+  const placement: Placement =
+    fields.placement === 'specialty' || positionRaw === 'specialty' ? 'specialty' : 'standard';
+  const positions = placement === 'specialty' ? 1 : Math.floor(Number(positionRaw || '1'));
+
+  const colors = (fields.colorsPerPosition ?? '')
+    .split(/[,\s]+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => Math.floor(Number(part)))
+    .filter((count) => Number.isInteger(count));
+
+  const turnaroundRaw = (fields.turnaround ?? 'standard').trim().toLowerCase();
+  const turnaround: Turnaround =
+    turnaroundRaw === 'rush' || turnaroundRaw === 'same_day' || turnaroundRaw === 'same-day'
+      ? turnaroundRaw === 'same-day'
+        ? 'same_day'
+        : (turnaroundRaw as Turnaround)
+      : 'standard';
+
+  const fulfillment: Fulfillment = (fields.fulfillment ?? '').trim().toLowerCase() === 'pickup' ? 'pickup' : 'ship';
+  const color = (fields.color ?? '').trim().slice(0, 40);
+
+  return {
+    color,
+    input: {
+      garment: garment as Garment,
+      method: method as Method,
+      sizes: parsed as SizeMap,
+      positions,
+      placement,
+      colorsPerPosition: colors,
+      artFee: flag(fields.artFee),
+      customerSupplied: flag(fields.customerSupplied),
+      turnaround,
+      fulfillment,
+      waiveScreenSetup: false,
+    },
+  };
+}
+
+export function sumLineCode(result: PriceResult, code: string): number {
+  return result.lines.filter((entry) => entry.code === code).reduce((sum, entry) => sum + entry.totalCents, 0);
+}
