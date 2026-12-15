@@ -24,6 +24,10 @@ const defaultVariant = product.variants[0];
 const blankBrand = [product.brand, product.style].filter(Boolean).join(' ');
 const sizeStep2xl = formatUsd(PRINT_PRICING.sizeUpchargeCents['2XL']);
 const sizeStepBig = formatUsd(PRINT_PRICING.sizeUpchargeCents['3XL']);
+const bigSizes = sizes.filter((s) => /^[345]XL$/.test(String(s)));
+const has2xl = sizes.includes('2XL');
+const bigSizeList = bigSizes.length > 1 ? bigSizes.slice(0, -1).join(', ') + ' and ' + bigSizes[bigSizes.length - 1] : bigSizes.join('');
+const bigSizeText = bigSizes.length ? bigSizeList + (bigSizes.length === 1 ? ' is ' : ' are ') + sizeStepBig + ' more per piece.' : '';
 const gallery =
   product.galleryUrls?.length
     ? product.galleryUrls
@@ -81,7 +85,8 @@ const storeOptions = listStores()
                 )
           }
         </p>
-        {product.category === 'blanks' ? <p class="note">2XL is {sizeStep2xl} more per piece. 3XL, 4XL, and 5XL are {sizeStepBig} more per piece.</p> : null}
+        {product.category === 'blanks' ? <p class="note">{has2xl ? `2XL is ${sizeStep2xl} more per piece. ` : ''}{bigSizeText}</p> : null}
+        {product.category === 'blanks' && product.photoColor ? <p class="note">Photo shows {product.photoColor}. Your order ships in the color you choose. Other colors use this photo for now.</p> : null}
         <p class="price" id="pdpPrice">{formatUsd(defaultVariant.retailPriceCents)}</p>
         <p>{product.description}</p>
         {sameDay ? <p class="note">{sameDay}</p> : null}

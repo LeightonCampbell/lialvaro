@@ -91,8 +91,8 @@ const METHOD_LABEL: Record<Method, string> = {
 
 const GARMENT_LABEL: Record<Garment, string> = {
   tee: 'tee',
-  longsleeve: 'long sleeve',
-  sweater: 'sweater',
+  longsleeve: 'long sleeve (Gildan 5400)',
+  sweater: 'crewneck sweatshirt (Gildan 18000)',
   hoodie: 'hoodie',
 };
 

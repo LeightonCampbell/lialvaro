@@ -353,35 +353,90 @@ describe('sample quotes', () => {
 });
 
 describe('catalog blanks', () => {
+  const blanks = () => listProducts('blanks');
+  const byGarment = (garment: string) => blanks().find((product) => product.garment === garment)!;
+
   it('lists four blank products priced from the price list', () => {
-    const blanks = listProducts('blanks');
-    expect(blanks.map((product) => product.garment).sort()).toEqual(['hoodie', 'longsleeve', 'sweater', 'tee']);
+    expect(blanks().map((product) => product.garment).sort()).toEqual(['hoodie', 'longsleeve', 'sweater', 'tee']);
     const ids = new Set<string>();
     const skus = new Set<string>();
-    for (const product of blanks) {
-      expect(product.variants).toHaveLength(32);
+    for (const product of blanks()) {
+      const sizes = new Set(product.variants.map((variant) => variant.size));
+      const colors = new Set(product.variants.map((variant) => variant.color));
+      expect(product.variants).toHaveLength(sizes.size * colors.size);
       for (const variant of product.variants) {
         expect(variant.retailPriceCents).toBe(blankUnitCents(product.garment!, variant.size!));
+        expect(variant.id).toMatch(/^var_[a-z0-9_]+$/);
         expect(ids.has(variant.id)).toBe(false);
         expect(skus.has(variant.sku!)).toBe(false);
         ids.add(variant.id);
         skus.add(variant.sku!);
       }
     }
-    expect(blanks.find((product) => product.garment === 'tee')?.variants[0].retailPriceCents).toBe(800);
+    expect(byGarment('tee').variants[0].retailPriceCents).toBe(800);
   });
 
-  it('keeps the D1 migration in step with the catalog', () => {
-    const sql = readFileSync(new URL('../migrations/0005_blank_catalog_prices.sql', import.meta.url), 'utf8');
-    for (const product of listProducts('blanks')) {
+  it('sells the Gildan 18000 crewneck in S to 5XL with the owner photo', () => {
+    const crew = byGarment('sweater');
+    expect(crew.name).toBe('Gildan 18000 Heavy Blend Crewneck Sweatshirt');
+    expect(crew.brand).toBe('Gildan');
+    expect(crew.style).toBe('18000');
+    expect(crew.slug).toBe('blank-sweater');
+    expect([...new Set(crew.variants.map((variant) => variant.size))]).toEqual(['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL']);
+    expect(crew.variants[0].color).toBe('Black');
+    expect(crew.photoColor).toBe('Black');
+    expect(crew.imageUrl).toBe('/images/products/gildan-18000-black-front.jpg');
+    expect(crew.variants.find((variant) => variant.size === 'M')?.retailPriceCents).toBe(1500);
+    expect(crew.variants.find((variant) => variant.size === '2XL')?.retailPriceCents).toBe(1700);
+    expect(crew.variants.find((variant) => variant.size === '3XL')?.retailPriceCents).toBe(1900);
+  });
+
+  it('sells the Gildan 5400 long sleeve in S to 3XL only', () => {
+    const ls = byGarment('longsleeve');
+    expect(ls.name).toBe('Gildan 5400 Heavy Cotton Long Sleeve T-Shirt');
+    expect(ls.style).toBe('5400');
+    expect([...new Set(ls.variants.map((variant) => variant.size))]).toEqual(['S', 'M', 'L', 'XL', '2XL', '3XL']);
+    expect(ls.variants.some((variant) => variant.size === '4XL' || variant.size === '5XL')).toBe(false);
+    expect(ls.variants[0].color).toBe('Black');
+    expect(ls.imageUrl).toBe('/images/products/gildan-5400-black-front.jpg');
+    expect(ls.variants.find((variant) => variant.size === 'L')?.retailPriceCents).toBe(1100);
+    expect(ls.variants.find((variant) => variant.size === '2XL')?.retailPriceCents).toBe(1300);
+    expect(ls.variants.find((variant) => variant.size === '3XL')?.retailPriceCents).toBe(1500);
+  });
+
+  it('ships the product photos', () => {
+    for (const garment of ['sweater', 'longsleeve']) {
+      const image = byGarment(garment).imageUrl!;
+      expect(existsSync(new URL('../public' + image, import.meta.url))).toBe(true);
+    }
+  });
+
+  it('keeps the D1 migrations in step with the catalog', () => {
+    const older = readFileSync(new URL('../migrations/0005_blank_catalog_prices.sql', import.meta.url), 'utf8');
+    const gildan = readFileSync(new URL('../migrations/0006_gildan_18000_5400_blanks.sql', import.meta.url), 'utf8');
+    for (const product of blanks()) {
+      const gildanProduct = product.garment === 'sweater' || product.garment === 'longsleeve';
+      const sql = gildanProduct ? gildan : older;
+      const active = gildanProduct ? ', active = 1' : '';
       expect(sql).toContain("'" + product.id + "'");
       for (const variant of product.variants) {
         expect(sql).toContain(
           "UPDATE variants SET name = '" + variant.name + "', blank_cost_cents = " + variant.retailPriceCents +
-            ', retail_price_cents = ' + variant.retailPriceCents + " WHERE id = '" + variant.id + "';",
+            ', retail_price_cents = ' + variant.retailPriceCents + active + " WHERE id = '" + variant.id + "';",
         );
       }
     }
+    // Old stand-in rows (Grey, long sleeve 4XL and 5XL) are switched off, not deleted.
+    expect(gildan).toContain("UPDATE variants SET active = 0 WHERE product_id = 'prd_blank_longsleeve'");
+    expect(gildan).toContain("UPDATE variants SET active = 0 WHERE product_id = 'prd_blank_sweater'");
+    expect(gildan).not.toMatch(/DELETE/i);
+  });
+
+  it('names the Gildan styles on quote line items', () => {
+    const ls = quote({ garment: 'longsleeve', quantity: 12 });
+    expect(ls.lines.map((line) => line.label).join(' ')).toContain('Gildan 5400');
+    const crew = quote({ garment: 'sweater', quantity: 12 });
+    expect(crew.lines.map((line) => line.label).join(' ')).toContain('Gildan 18000');
   });
 });
 

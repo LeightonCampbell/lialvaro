@@ -10,6 +10,11 @@ const noMinimums = claimText('no-minimums');
 const phone = '(310) 904-2655';
 
 const makeOptions = ['T-Shirts', 'Long Sleeves', 'Sweaters', 'Hoodies', 'Hats', 'Polo Shirts', 'Bags', 'Other'] as const;
+/** Style shown beside a garment choice. The form still submits the plain value. */
+const makeNote: Record<string, string> = {
+  'Long Sleeves': 'Gildan 5400',
+  Sweaters: 'Gildan 18000 crewneck',
+};
 const quoteSizes = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'] as const;
 const pieceRanges = [
   { value: '1-11', label: '1–11' },
@@ -68,7 +73,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
                   makeOptions.map((option) => (
                     <label class="rq-chip">
                       <input type="radio" name="quote-design-type" value={option} data-make />
-                      <span>{option}</span>
+                      <span>{makeNote[option] ? `${option} (${makeNote[option]})` : option}</span>
                     </label>
                   ))
                 }
