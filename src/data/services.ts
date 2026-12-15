@@ -31,7 +31,7 @@ export const services: StudioService[] = [
     heroAlt: 'Screen printed custom t-shirts',
     bestFor: 'Larger runs, simple-to-mid artwork, and brand colors that need to stay consistent across every shirt.',
     benefits: [
-      { title: 'Built for volume', body: 'Unit cost drops as quantity climbs — ideal for 24+ pieces and team sets.' },
+      { title: 'Built for volume', body: 'Unit cost drops as quantity climbs, and screens are included in the price — ideal for 24+ pieces and team sets.' },
       { title: 'Ink that lasts', body: 'Cured screen prints hold up through washes and repeated wear.' },
       { title: 'Clean brand color', body: 'Spot colors stay consistent from the first shirt to the last.' },
     ],

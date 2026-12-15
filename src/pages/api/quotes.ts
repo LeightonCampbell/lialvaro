@@ -18,13 +18,15 @@ const DESIGN_TYPES = [
   'Bags',
   'Something Else',
   'T-Shirts',
+  'Long Sleeves',
   'Sweaters',
   'Hoodies',
   'Polo Shirts',
   'Other',
 ];
 const TIMING_OPTIONS = ['ASAP', '7 days', '14 days', 'flexible'];
-const PIECE_RANGES = ['1-12', '13-30', '31-60', '61-100', '101+'];
+/** Current price-tier ranges first. The older range values stay valid for cached forms. */
+const PIECE_RANGES = ['1-11', '12-23', '24-47', '48-99', '100+', '1-12', '13-30', '31-60', '61-100', '101+'];
 const MAX_FILES = 5;
 /** Keep under Resend’s email size ceiling after base64 expansion. */
 const MAX_ATTACH_BYTES = 20 * 1024 * 1024;
@@ -80,6 +82,7 @@ function text(form: FormData, key: string, max = 500): string {
 
 const GARMENT_LABEL: Record<string, string> = {
   tee: 'T-Shirts',
+  longsleeve: 'Long Sleeves',
   sweater: 'Sweaters',
   hoodie: 'Hoodies',
 };

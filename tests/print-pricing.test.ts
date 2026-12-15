@@ -1,12 +1,18 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { listProducts } from '../src/lib/catalog';
 import {
-  PRINTED_BIG_SIZE_UPCHARGE,
+  SIZE_UPCHARGE_ON_CUSTOMER_SUPPLIED,
   STANDARD_DEPOSIT_BPS,
   blankUnitCents,
+  parseCalculatorFields,
   priceQuote,
+  printedUnitCents,
+  sizeUpchargeCents,
   sumLineCode,
   tierFor,
+  turnaroundFeeCents,
   type Garment,
   type Method,
   type SizeMap,
@@ -38,98 +44,131 @@ function quote(
 }
 
 describe('tier boundaries', () => {
-  const boundaries: Array<[Method, number, number, number]> = [
-    ['dtf', 12, 1900, 500],
-    ['dtf', 13, 1700, 500],
-    ['dtf', 24, 1700, 500],
-    ['dtf', 25, 1500, 400],
-    ['dtf', 49, 1500, 400],
-    ['dtf', 50, 1200, 300],
-    ['dtf', 99, 1200, 300],
-    ['dtf', 100, 1000, 300],
-    ['dtg', 12, 2200, 800],
-    ['dtg', 13, 1900, 800],
-    ['dtg', 24, 1900, 800],
-    ['dtg', 25, 1700, 700],
-    ['dtg', 49, 1700, 700],
-    ['dtg', 50, 1500, 600],
-    ['dtg', 99, 1500, 600],
-    ['dtg', 100, 1200, 500],
+  // [method, quantity, tee, long sleeve, sweater, hoodie, second position] in cents
+  const boundaries: Array<[Method, number, number, number, number, number, number]> = [
+    ['dtf', 1, 2000, 2300, 2700, 3000, 700],
+    ['dtf', 11, 2000, 2300, 2700, 3000, 700],
+    ['dtf', 12, 1800, 2100, 2500, 2800, 600],
+    ['dtf', 23, 1800, 2100, 2500, 2800, 600],
+    ['dtf', 24, 1600, 1900, 2300, 2600, 600],
+    ['dtf', 47, 1600, 1900, 2300, 2600, 600],
+    ['dtf', 48, 1300, 1600, 2000, 2300, 500],
+    ['dtf', 99, 1300, 1600, 2000, 2300, 500],
+    ['dtf', 100, 1100, 1400, 1800, 2100, 500],
+    ['dtf', 1000, 1100, 1400, 1800, 2100, 500],
+    ['dtg', 1, 2300, 2600, 3000, 3300, 1000],
+    ['dtg', 11, 2300, 2600, 3000, 3300, 1000],
+    ['dtg', 12, 2000, 2300, 2700, 3000, 900],
+    ['dtg', 23, 2000, 2300, 2700, 3000, 900],
+    ['dtg', 24, 1800, 2100, 2500, 2800, 800],
+    ['dtg', 47, 1800, 2100, 2500, 2800, 800],
+    ['dtg', 48, 1600, 1900, 2300, 2600, 700],
+    ['dtg', 99, 1600, 1900, 2300, 2600, 700],
+    ['dtg', 100, 1400, 1700, 2100, 2400, 600],
+    ['dtg', 1000, 1400, 1700, 2100, 2400, 600],
   ];
 
-  it.each(boundaries)('%s qty %i uses first %i and second %i', (method, quantity, first, second) => {
+  it.each(boundaries)('%s qty %i is all-in per garment', (method, quantity, tee, longsleeve, sweater, hoodie, second) => {
     const tier = tierFor(method, quantity);
-    expect(tier?.firstCents).toBe(first);
     expect(tier?.secondCents).toBe(second);
-    const one = quote({ method, quantity, positions: 1 });
-    const two = quote({ method, quantity, positions: 2 });
-    expect(one.ok).toBe(true);
-    expect(sumLineCode(one, 'print')).toBe(quantity * first);
-    expect(sumLineCode(one, 'second_position')).toBe(0);
-    expect(sumLineCode(two, 'second_position')).toBe(quantity * second);
-    expect(two.totalCents - one.totalCents).toBe(quantity * second);
+    const expected: Record<Garment, number> = { tee, longsleeve, sweater, hoodie };
+    for (const garment of Object.keys(expected) as Garment[]) {
+      const one = quote({ method, garment, quantity, positions: 1 });
+      const two = quote({ method, garment, quantity, positions: 2 });
+      expect(one.ok, garment).toBe(true);
+      expect(sumLineCode(one, 'print')).toBe(quantity * expected[garment]);
+      expect(one.totalCents).toBe(quantity * expected[garment]);
+      expect(sumLineCode(one, 'second_position')).toBe(0);
+      expect(sumLineCode(two, 'second_position')).toBe(quantity * second);
+      expect(two.totalCents - one.totalCents).toBe(quantity * second);
+      expect(printedUnitCents({ garment, method, totalPieces: quantity, size: 'M', positions: 1 })).toBe(expected[garment]);
+    }
   });
 
-  it('rejects screen printing below 24 and prices the screen breaks', () => {
+  it('uses the old tier edges nowhere (12 vs 13, 24 vs 25, 49 vs 50 changed)', () => {
+    expect(tierFor('dtg', 12)?.unitCents.tee).toBe(2000);
+    expect(tierFor('dtg', 13)?.unitCents.tee).toBe(2000);
+    expect(tierFor('dtg', 24)?.unitCents.tee).toBe(1800);
+    expect(tierFor('dtg', 25)?.unitCents.tee).toBe(1800);
+    expect(tierFor('dtg', 48)?.unitCents.tee).toBe(1600);
+    expect(tierFor('dtg', 49)?.unitCents.tee).toBe(1600);
+    expect(tierFor('dtf', 11)?.min).toBe(1);
+    expect(tierFor('dtf', 12)?.min).toBe(12);
+  });
+
+  it('rejects screen printing below 24 and prices the screen breaks with screens included', () => {
     const rejected = quote({ method: 'screen', quantity: 23, colorsPerPosition: [1] });
     expect(rejected.ok).toBe(false);
     expect(rejected.payable).toBe(false);
     expect(rejected.errors.join(' ')).toMatch(/24/);
     expect(rejected.totalCents).toBe(0);
 
-    const screenBreaks: Array<[number, number, number]> = [
-      [24, 1500, 500],
-      [49, 1500, 500],
-      [50, 1000, 400],
-      [99, 1000, 400],
-      [100, 800, 200],
+    // [quantity, tee, long sleeve, sweater, hoodie, second position, extra color]
+    const screenBreaks: Array<[number, number, number, number, number, number, number]> = [
+      [24, 1600, 1900, 2300, 2600, 400, 150],
+      [47, 1600, 1900, 2300, 2600, 400, 150],
+      [48, 1250, 1550, 1950, 2250, 350, 100],
+      [99, 1250, 1550, 1950, 2250, 350, 100],
+      [100, 1000, 1300, 1700, 2000, 300, 75],
+      [500, 1000, 1300, 1700, 2000, 300, 75],
     ];
-    for (const [quantity, first, second] of screenBreaks) {
+    for (const [quantity, tee, ls, sweater, hoodie, second, extra] of screenBreaks) {
+      const expected: Record<Garment, number> = { tee, longsleeve: ls, sweater, hoodie };
+      for (const garment of Object.keys(expected) as Garment[]) {
+        const one = quote({ method: 'screen', garment, quantity, positions: 1, colorsPerPosition: [1] });
+        expect(one.ok, `${garment} ${quantity}`).toBe(true);
+        expect(one.totalCents).toBe(quantity * expected[garment]);
+        expect(sumLineCode(one, 'screen_setup')).toBe(0);
+      }
       const priced = quote({ method: 'screen', quantity, positions: 2, colorsPerPosition: [2, 1] });
-      expect(priced.ok, `qty ${quantity}`).toBe(true);
-      expect(sumLineCode(priced, 'print')).toBe(quantity * first);
+      expect(sumLineCode(priced, 'print')).toBe(quantity * tee);
       expect(sumLineCode(priced, 'second_position')).toBe(quantity * second);
-      expect(sumLineCode(priced, 'screen_setup')).toBe(3 * 2000);
+      expect(sumLineCode(priced, 'extra_color')).toBe(quantity * extra);
+      expect(priced.totalCents).toBe(quantity * (tee + second + extra));
     }
+  });
+
+  it('charges each extra ink color per piece, on every position', () => {
+    const priced = quote({ method: 'screen', garment: 'hoodie', quantity: 100, positions: 2, colorsPerPosition: [2, 3] });
+    expect(sumLineCode(priced, 'print')).toBe(100 * 2000);
+    expect(sumLineCode(priced, 'second_position')).toBe(100 * 300);
+    expect(sumLineCode(priced, 'extra_color')).toBe(100 * 3 * 75);
+    expect(priced.totalCents).toBe(100 * 2300 + 22500);
   });
 });
 
-describe('garment, size, and supplied blanks', () => {
-  it('adds sweater and hoodie amounts and a separate 3XL line', () => {
-    expect(PRINTED_BIG_SIZE_UPCHARGE).toBe(true);
-    const hoodie = quote({
-      method: 'dtf',
-      garment: 'hoodie',
-      quantity: 30,
-      positions: 2,
-      sizes: { M: 29, '3XL': 1 },
-    });
-    expect(hoodie.ok).toBe(true);
-    expect(sumLineCode(hoodie, 'print')).toBe(30 * 1500);
-    expect(sumLineCode(hoodie, 'second_position')).toBe(30 * 400);
-    expect(sumLineCode(hoodie, 'garment_addon')).toBe(30 * 1200);
-    expect(sumLineCode(hoodie, 'big_size')).toBe(200);
-    expect(hoodie.totalCents).toBe(93200);
-
-    const sweater = quote({ garment: 'sweater', method: 'dtg', quantity: 1 });
-    const tee = quote({ garment: 'tee', method: 'dtg', quantity: 1 });
-    expect(sweater.totalCents - tee.totalCents).toBe(1000);
-    expect(sumLineCode(sweater, 'garment_addon')).toBe(1000);
-    expect(sumLineCode(tee, 'garment_addon')).toBe(0);
+describe('blanks and size steps', () => {
+  it('prices blanks at $8 / $11 / $15 / $20 with 2XL +$2 and 3XL-5XL +$4', () => {
+    const expected: Record<Garment, [number, number, number]> = {
+      tee: [800, 1000, 1200],
+      longsleeve: [1100, 1300, 1500],
+      sweater: [1500, 1700, 1900],
+      hoodie: [2000, 2200, 2400],
+    };
+    for (const garment of Object.keys(expected) as Garment[]) {
+      const [base, xxl, big] = expected[garment];
+      for (const size of ['S', 'M', 'L', 'XL']) expect(blankUnitCents(garment, size)).toBe(base);
+      expect(blankUnitCents(garment, '2XL')).toBe(xxl);
+      for (const size of ['3XL', '4XL', '5XL']) expect(blankUnitCents(garment, size)).toBe(big);
+    }
+    expect(sizeUpchargeCents('XL')).toBe(0);
+    expect(sizeUpchargeCents('2XL')).toBe(200);
+    expect(sizeUpchargeCents('3XL')).toBe(400);
+    expect(sizeUpchargeCents('5XL')).toBe(400);
   });
 
-  it('prices blanks at $5 / $10 / $12 with $2 from 3XL up', () => {
-    expect(blankUnitCents('tee', 'M')).toBe(500);
-    expect(blankUnitCents('sweater', '2XL')).toBe(1000);
-    expect(blankUnitCents('hoodie', 'XL')).toBe(1200);
-    expect(blankUnitCents('tee', '3XL')).toBe(700);
-    expect(blankUnitCents('tee', '5XL')).toBe(700);
-    expect(blankUnitCents('sweater', '4XL')).toBe(1200);
-    expect(blankUnitCents('hoodie', '3XL')).toBe(1400);
-    expect(blankUnitCents('hoodie', '2XL')).toBe(1200);
+  it('adds the size step as its own line on printed pieces', () => {
+    const priced = quote({ quantity: 12, sizes: { M: 8, '2XL': 2, '3XL': 1, '5XL': 1 } });
+    expect(sumLineCode(priced, 'print')).toBe(12 * 2000);
+    expect(sumLineCode(priced, 'size_2xl')).toBe(2 * 200);
+    expect(sumLineCode(priced, 'big_size')).toBe(2 * 400);
+    expect(priced.totalCents).toBe(12 * 2000 + 400 + 800);
   });
+});
 
-  it('subtracts $5 per piece for customer-supplied garments and drops the garment add-on', () => {
+describe('customer-supplied garments', () => {
+  it('uses the tee print price minus $6 for any garment and skips size steps', () => {
+    expect(SIZE_UPCHARGE_ON_CUSTOMER_SUPPLIED).toBe(false);
     const supplied = quote({
       method: 'dtf',
       garment: 'hoodie',
@@ -138,52 +177,55 @@ describe('garment, size, and supplied blanks', () => {
       positions: 1,
     });
     expect(supplied.ok).toBe(true);
-    expect(sumLineCode(supplied, 'print')).toBe(12 * 1900);
-    expect(sumLineCode(supplied, 'garment_addon')).toBe(0);
-    expect(sumLineCode(supplied, 'customer_supplied')).toBe(12 * -500);
-    expect(supplied.totalCents).toBe(16800);
+    expect(sumLineCode(supplied, 'print')).toBe(12 * (1800 - 600));
+    expect(supplied.totalCents).toBe(14400);
+    expect(supplied.lines.map((entry) => entry.code)).toEqual(['print']);
 
-    const big = quote({
-      method: 'dtf',
-      quantity: 1,
+    const tee = quote({ method: 'dtf', garment: 'tee', quantity: 12, customerSupplied: true });
+    expect(tee.totalCents).toBe(supplied.totalCents);
+
+    const big = quote({ method: 'dtf', quantity: 1, customerSupplied: true, sizes: { '5XL': 1 } });
+    expect(sumLineCode(big, 'big_size')).toBe(0);
+    expect(big.totalCents).toBe(2000 - 600);
+
+    const screen = quote({
+      method: 'screen',
+      quantity: 100,
       customerSupplied: true,
-      sizes: { '5XL': 1 },
+      colorsPerPosition: [1],
     });
-    expect(sumLineCode(big, 'big_size')).toBe(200);
-    expect(big.totalCents).toBe(1900 - 500 + 200);
+    expect(screen.totalCents).toBe(100 * (1000 - 600));
+
+    const second = quote({ method: 'dtg', quantity: 1, positions: 2, customerSupplied: true });
+    expect(second.totalCents).toBe(2300 - 600 + 1000);
   });
 });
 
-describe('fees, setup, deposits, and specialty', () => {
-  it('charges screen setup per color per position and can waive it', () => {
-    const setup = quote({
-      method: 'screen',
-      quantity: 50,
-      positions: 1,
-      colorsPerPosition: [3],
-    });
-    expect(setup.totalCents).toBe(50 * 1000 + 3 * 2000);
-    expect(sumLineCode(setup, 'screen_setup')).toBe(6000);
+describe('fees, credit, deposits, and specialty', () => {
+  it('includes screens in the price and can apply the repeat-order credit', () => {
+    const base = quote({ method: 'screen', quantity: 50, positions: 1, colorsPerPosition: [3] });
+    expect(base.totalCents).toBe(50 * (1250 + 2 * 100));
+    expect(base.lines.some((entry) => entry.code === 'screen_setup')).toBe(false);
 
-    const waived = quote({
+    const credited = quote({
       method: 'screen',
       quantity: 50,
       positions: 1,
       colorsPerPosition: [3],
       waiveScreenSetup: true,
     });
-    expect(sumLineCode(waived, 'screen_setup')).toBe(0);
-    expect(waived.totalCents).toBe(50 * 1000);
-    expect(waived.warnings.join(' ')).toMatch(/waived/i);
+    expect(sumLineCode(credited, 'screen_credit')).toBe(-3 * 2000);
+    expect(credited.totalCents).toBe(base.totalCents - 6000);
+    expect(credited.warnings.join(' ')).toMatch(/credit/i);
   });
 
   it('adds the art fee once per order', () => {
     const priced = quote({ quantity: 10, artFee: true });
     expect(sumLineCode(priced, 'art_fee')).toBe(7500);
-    expect(priced.totalCents).toBe(10 * 2200 + 7500);
+    expect(priced.totalCents).toBe(10 * 2300 + 7500);
   });
 
-  it('gates rush and same-day and sets their deposits', () => {
+  it('prices rush at 25% (min $50) and same-day at 50% (min $75), art fee excluded', () => {
     expect(STANDARD_DEPOSIT_BPS).toBe(10000);
 
     const standard = quote({ quantity: 10, fulfillment: 'pickup' });
@@ -195,14 +237,32 @@ describe('fees, setup, deposits, and specialty', () => {
     const rush = quote({ quantity: 20, method: 'dtg', turnaround: 'rush' });
     expect(rush.ok).toBe(true);
     expect(sumLineCode(rush, 'rush')).toBe(10000);
-    expect(rush.totalCents).toBe(20 * 1900 + 10000);
-    expect(rush.depositCents).toBe(24000);
-    expect(rush.balanceCents).toBe(24000);
+    expect(rush.totalCents).toBe(20 * 2000 + 10000);
+    expect(rush.depositCents).toBe(25000);
+    expect(rush.balanceCents).toBe(25000);
+    expect(rush.subtotalCents).toBe(20 * 2000);
 
     const sameDay = quote({ quantity: 12, method: 'dtf', turnaround: 'same_day' });
     expect(sameDay.ok).toBe(true);
-    expect(sumLineCode(sameDay, 'same_day')).toBe(5000);
+    expect(sumLineCode(sameDay, 'same_day')).toBe(10800);
+    expect(sameDay.totalCents).toBe(12 * 1800 + 10800);
     expect(sameDay.depositCents).toBe(sameDay.totalCents);
+
+    // Minimums
+    const smallRush = quote({ quantity: 1, turnaround: 'rush' });
+    expect(sumLineCode(smallRush, 'rush')).toBe(5000);
+    const smallSameDay = quote({ quantity: 2, method: 'dtf', turnaround: 'same_day' });
+    expect(sumLineCode(smallSameDay, 'same_day')).toBe(7500);
+
+    // Rush is a percentage of the order, not of the art fee.
+    const withArt = quote({ quantity: 10, turnaround: 'rush', artFee: true });
+    expect(sumLineCode(withArt, 'rush')).toBe(5750);
+    expect(withArt.totalCents).toBe(23000 + 7500 + 5750);
+
+    // Same-day always costs more than rush for the same order.
+    for (const cents of [0, 1000, 5000, 20000, 55000]) {
+      expect(turnaroundFeeCents('same_day', cents)).toBeGreaterThan(turnaroundFeeCents('rush', cents));
+    }
 
     expect(quote({ method: 'screen', quantity: 24, colorsPerPosition: [1], turnaround: 'rush' }).ok).toBe(false);
     expect(quote({ quantity: 25, turnaround: 'rush' }).ok).toBe(false);
@@ -233,58 +293,114 @@ describe('fees, setup, deposits, and specialty', () => {
     expect(oversized.needsCustomQuote).toBe(true);
     expect(oversized.totalCents).toBe(0);
   });
+
+  it('accepts the long sleeve garment from form fields', () => {
+    const parsed = parseCalculatorFields({
+      garment: 'longsleeve',
+      method: 'dtg',
+      sizesJson: '{"M":3}',
+      positions: '1',
+    });
+    expect(parsed.error).toBeUndefined();
+    expect(parsed.input?.garment).toBe('longsleeve');
+    expect(parseCalculatorFields({ garment: 'cape', method: 'dtg', sizesJson: '{}' }).error).toMatch(/long sleeve/);
+  });
 });
 
 describe('sample quotes', () => {
-  it('prices the five owner samples', () => {
+  it('prices the three owner samples under the approved prices', () => {
     const a = quote({ method: 'dtg', quantity: 10, positions: 1, turnaround: 'standard', fulfillment: 'pickup' });
-    expect(a.lines.map((entry) => [entry.code, entry.totalCents])).toEqual([['print', 22000]]);
-    expect(a.totalCents).toBe(22000);
-    expect(a.depositCents).toBe(22000);
+    expect(a.lines.map((entry) => [entry.code, entry.totalCents])).toEqual([['print', 23000]]);
+    expect(a.totalCents).toBe(23000);
+    expect(a.depositCents).toBe(23000);
     expect(a.shippingLabel).toBe('Pickup (free)');
 
     const b = quote({
       method: 'dtf',
       garment: 'hoodie',
       positions: 2,
-      sizes: { M: 29, '3XL': 1 },
+      sizes: { M: 30 },
       turnaround: 'standard',
     });
-    expect(b.totalCents).toBe(93200);
-    expect(b.depositCents).toBe(93200);
+    expect(b.totalCents).toBe(96000);
+    expect(b.depositCents).toBe(96000);
     expect(b.shippingLabel).toMatch(/fulfillment/);
 
+    const bMixed = quote({ method: 'dtf', garment: 'hoodie', positions: 2, sizes: { M: 29, '3XL': 1 } });
+    expect(bMixed.totalCents).toBe(96000 + 400);
+
     const c = quote({ method: 'screen', quantity: 50, positions: 1, colorsPerPosition: [3] });
-    expect(c.totalCents).toBe(56000);
-    expect(sumLineCode(c, 'screen_setup')).toBe(6000);
+    expect(c.totalCents).toBe(72500);
 
     const d = quote({ method: 'dtg', quantity: 20, turnaround: 'rush' });
-    expect(d.totalCents).toBe(48000);
-    expect(d.depositCents).toBe(24000);
-    expect(d.balanceCents).toBe(24000);
+    expect(d.totalCents).toBe(50000);
+    expect(d.depositCents).toBe(25000);
+    expect(d.balanceCents).toBe(25000);
 
     const e = quote({ method: 'dtf', quantity: 12, positions: 1, customerSupplied: true });
-    expect(e.totalCents).toBe(16800);
-    expect(e.depositCents).toBe(16800);
+    expect(e.totalCents).toBe(12 * 1200);
+    expect(e.depositCents).toBe(e.totalCents);
   });
 });
 
 describe('catalog blanks', () => {
-  it('matches the seed prices for blank tee, sweater, and hoodie', () => {
-    const seed = JSON.parse(readFileSync(new URL('../src/data/catalog.seed.json', import.meta.url), 'utf8')) as {
-      products: Array<{
-        category: string;
-        garment?: Garment;
-        variants: Array<{ size: string; retailPriceCents: number }>;
-      }>;
-    };
-    const blanks = seed.products.filter((product) => product.category === 'blanks');
-    expect(blanks.map((product) => product.garment).sort()).toEqual(['hoodie', 'sweater', 'tee']);
+  it('lists four blank products priced from the price list', () => {
+    const blanks = listProducts('blanks');
+    expect(blanks.map((product) => product.garment).sort()).toEqual(['hoodie', 'longsleeve', 'sweater', 'tee']);
+    const ids = new Set<string>();
+    const skus = new Set<string>();
     for (const product of blanks) {
-      expect(product.garment).toBeTruthy();
+      expect(product.variants).toHaveLength(32);
       for (const variant of product.variants) {
-        expect(variant.retailPriceCents).toBe(blankUnitCents(product.garment!, variant.size));
+        expect(variant.retailPriceCents).toBe(blankUnitCents(product.garment!, variant.size!));
+        expect(ids.has(variant.id)).toBe(false);
+        expect(skus.has(variant.sku!)).toBe(false);
+        ids.add(variant.id);
+        skus.add(variant.sku!);
       }
     }
+    expect(blanks.find((product) => product.garment === 'tee')?.variants[0].retailPriceCents).toBe(800);
+  });
+
+  it('keeps the D1 migration in step with the catalog', () => {
+    const sql = readFileSync(new URL('../migrations/0005_blank_catalog_prices.sql', import.meta.url), 'utf8');
+    for (const product of listProducts('blanks')) {
+      expect(sql).toContain("'" + product.id + "'");
+      for (const variant of product.variants) {
+        expect(sql).toContain(
+          "UPDATE variants SET name = '" + variant.name + "', blank_cost_cents = " + variant.retailPriceCents +
+            ', retail_price_cents = ' + variant.retailPriceCents + " WHERE id = '" + variant.id + "';",
+        );
+      }
+    }
+  });
+});
+
+describe('customer-visible copy', () => {
+  function walk(dir: string, out: string[] = []): string[] {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walk(path, out);
+      else out.push(path);
+    }
+    return out;
+  }
+
+  it('has no hard-coded dollar amounts in pages, components, or claims', () => {
+    const root = new URL('../src/', import.meta.url).pathname;
+    const files = [...walk(join(root, 'pages')), ...walk(join(root, 'components')), join(root, 'data', 'claims.json')].filter(
+      (path) => existsSync(path) && /\.(astro|ts|json)$/.test(path),
+    );
+    const allowed = ['styleguide', 'ProductCard.astro', 'PriceTag'];
+    const offenders: string[] = [];
+    for (const path of files) {
+      if (allowed.some((part) => path.includes(part))) continue;
+      readFileSync(path, 'utf8')
+        .split('\n')
+        .forEach((text, index) => {
+          if (/\$\s?[1-9]\d*/.test(text)) offenders.push(path.replace(root, 'src/') + ':' + (index + 1) + ' ' + text.trim().slice(0, 80));
+        });
+    }
+    expect(offenders).toEqual([]);
   });
 });

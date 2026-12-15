@@ -52,9 +52,9 @@
     },
     {
       "id": "turnaround-rush-4",
-      "text": "Rush orders (about 4 business days) are available for an additional fee.",
+      "text": "Rush orders (2–3 business days) are available for DTG and DTF orders of up to 24 pieces for an additional fee.",
       "confirmed": true,
-      "notes": "Owner confirmed 2026-10-21. Do not invent the fee amount until pricing.json exists.",
+      "notes": "Owner confirmed 2026-10-21. Rush window and eligibility updated 2026-12-15 to match the approved price list in src/data/print-pricing.ts. Do not print the fee on public pages; it appears on each emailed quote.",
       "surfaces": ["faq", "quote-modal"]
     },
     {

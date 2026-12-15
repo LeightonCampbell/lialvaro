@@ -59,8 +59,8 @@ describe('customer quote email', () => {
     expect(mail.text).toContain('Accept and pay');
     expect(mail.html).toContain('Accept and pay');
     expect(mail.html).toContain('#b84d1f');
-    expect(priced.totalCents).toBe(22000);
-    expect(mail.text).toContain('$220.00');
+    expect(priced.totalCents).toBe(23000);
+    expect(mail.text).toContain('$230.00');
   });
 
   it('includes the rush fee and deposit on a rush quote', () => {
@@ -81,8 +81,10 @@ describe('customer quote email', () => {
     expect(mail.text).toContain('Rush turnaround');
     expect(mail.text).toContain('Due now');
     expect(mail.text).toContain('Balance');
-    expect(priced.depositCents).toBe(24000);
-    expect(priced.totalCents).toBe(48000);
+    expect(priced.depositCents).toBe(25000);
+    expect(priced.totalCents).toBe(50000);
+    expect(mail.text).toContain('+25%');
+    expect(mail.text).toContain('$100.00');
   });
 
   it('escapes user-supplied text in HTML', () => {

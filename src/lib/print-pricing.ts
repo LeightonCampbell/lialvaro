@@ -9,14 +9,16 @@ export type Placement = 'standard' | 'specialty';
 export const SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'] as const;
 export type ApparelSize = (typeof SIZES)[number];
 
-export const PRINTED_BIG_SIZE_UPCHARGE = PRINT_PRICING.printedBigSizeUpcharge;
+/** Size steps (2XL, 3XL-5XL) apply to garments we supply. */
+export const SIZE_UPCHARGE_ON_CUSTOMER_SUPPLIED = PRINT_PRICING.sizeUpchargeOnCustomerSupplied;
 export const STANDARD_DEPOSIT_BPS = PRINT_PRICING.standardDepositBps;
 export const DESIGN_STUDIO_METHOD: Method = PRINT_PRICING.designStudioMethod;
 /** Caps are not on the owner price list. Design Studio keeps the catalog price. */
 export const STUDIO_CAP_PRICING = 'catalog' as const;
 
 const SIZE_SET = new Set<string>(SIZES);
-const GARMENTS = new Set<string>(['tee', 'sweater', 'hoodie']);
+export const GARMENT_ORDER = ['tee', 'longsleeve', 'sweater', 'hoodie'] as const;
+const GARMENTS = new Set<string>(GARMENT_ORDER);
 const METHODS = new Set<string>(['dtf', 'dtg', 'screen']);
 
 export type SizeMap = Partial<Record<ApparelSize, number>>;
@@ -89,23 +91,23 @@ const METHOD_LABEL: Record<Method, string> = {
 
 const GARMENT_LABEL: Record<Garment, string> = {
   tee: 'tee',
+  longsleeve: 'long sleeve',
   sweater: 'sweater',
   hoodie: 'hoodie',
 };
 
-const GARMENT_ADDON_LABEL: Record<Garment, string> = {
-  tee: 'Tee',
-  sweater: 'Sweater',
-  hoodie: 'Hoodie',
-};
-
+/** 3XL, 4XL and 5XL share the larger size step. */
 export function isBigSize(size: string): boolean {
   return /^(?:3|4|5)XL$/i.test(size.trim());
 }
 
+/** Size step in cents over the S-XL price: 2XL, then 3XL-5XL. */
+export function sizeUpchargeCents(size: string): number {
+  return PRINT_PRICING.sizeUpchargeCents[size.trim().toUpperCase()] ?? 0;
+}
+
 export function blankUnitCents(garment: Garment, size: string): number {
-  const base = PRINT_PRICING.blankCents[garment];
-  return base + (isBigSize(size) ? PRINT_PRICING.bigSizeUpchargeCents : 0);
+  return PRINT_PRICING.blankCents[garment] + sizeUpchargeCents(size);
 }
 
 export function tierFor(method: Method, pieces: number) {
@@ -116,6 +118,20 @@ export function tierFor(method: Method, pieces: number) {
 export function tierLabel(tier: { min: number; max: number | null }): string {
   if (tier.max == null) return `${tier.min}+`;
   return `${tier.min}–${tier.max}`;
+}
+
+/** All-in garment price for the tier (S-XL, one print position, one ink color). */
+export function tierGarmentCents(tier: { unitCents: Record<string, number> }, garment: Garment): number {
+  return tier.unitCents[garment];
+}
+
+/** Print-only rate for a customer-supplied garment: the tee price minus the supplied discount. */
+export function suppliedUnitCents(tier: { unitCents: Record<string, number> }): number {
+  return tier.unitCents.tee - PRINT_PRICING.customerSuppliedDiscountCents;
+}
+
+function sizeStepApplies(customerSupplied: boolean | undefined): boolean {
+  return !customerSupplied || SIZE_UPCHARGE_ON_CUSTOMER_SUPPLIED;
 }
 
 export function printedUnitCents(input: {
@@ -129,11 +145,9 @@ export function printedUnitCents(input: {
   if (!isKnownSize(input.size) || input.positions < 1 || input.positions > 2) return null;
   const tier = tierFor(input.method, input.totalPieces);
   if (!tier) return null;
-  let cents = tier.firstCents;
+  let cents = input.customerSupplied ? suppliedUnitCents(tier) : tierGarmentCents(tier, input.garment);
   if (input.positions >= 2) cents += tier.secondCents;
-  if (!input.customerSupplied) cents += PRINT_PRICING.printedGarmentAddCents[input.garment];
-  if (input.customerSupplied) cents -= PRINT_PRICING.customerSuppliedDiscountCents;
-  if (isBigSize(input.size) && PRINTED_BIG_SIZE_UPCHARGE) cents += PRINT_PRICING.bigSizeUpchargeCents;
+  if (sizeStepApplies(input.customerSupplied)) cents += sizeUpchargeCents(input.size);
   return cents;
 }
 
@@ -166,6 +180,26 @@ function emptyResult(partial: Partial<PriceResult> = {}): PriceResult {
 
 function line(code: string, label: string, quantity: number, unitCents: number): PriceLine {
   return { code, label, quantity, unitCents, totalCents: quantity * unitCents };
+}
+
+function pct(bps: number): string {
+  return `${Math.round(bps / 100)}%`;
+}
+
+function usdWhole(cents: number): string {
+  return `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`;
+}
+
+/** Rush and same-day are a percentage of the order (art fee excluded) with a minimum. */
+export function turnaroundFeeCents(kind: 'rush' | 'same_day', orderCents: number): number {
+  const rule = kind === 'rush' ? PRINT_PRICING.rush : PRINT_PRICING.sameDay;
+  return Math.max(rule.minCents, Math.round((Math.max(0, orderCents) * rule.percentBps) / 10000));
+}
+
+export function turnaroundFeeLabel(kind: 'rush' | 'same_day'): string {
+  const rule = kind === 'rush' ? PRINT_PRICING.rush : PRINT_PRICING.sameDay;
+  const name = kind === 'rush' ? `Rush turnaround (${rule.label}` : 'Same-day turnaround (';
+  return `${name}${kind === 'rush' ? ', ' : ''}+${pct(rule.percentBps)}, ${usdWhole(rule.minCents)} minimum)`;
 }
 
 function shippingLabel(fulfillment: Fulfillment): string {
@@ -319,62 +353,67 @@ export function priceQuote(input: QuoteInput): PriceResult {
   }
 
   const lines: PriceLine[] = [];
+  const supplied = Boolean(input.customerSupplied);
+  const baseUnit = supplied ? suppliedUnitCents(tier) : tierGarmentCents(tier, garment);
   for (const size of SIZES) {
     const qty = sizes[size] ?? 0;
     if (qty < 1) continue;
     lines.push(
       line(
         'print',
-        `${METHOD_LABEL[method]} ${GARMENT_LABEL[garment]}, ${size}, 1 position`,
+        supplied
+          ? `${METHOD_LABEL[method]} print on your garment, ${size}, 1 position`
+          : `${METHOD_LABEL[method]} ${GARMENT_LABEL[garment]}, ${size}, 1 position`,
         qty,
-        tier.firstCents,
+        baseUnit,
       ),
     );
   }
 
-  const addon = input.customerSupplied ? 0 : PRINT_PRICING.printedGarmentAddCents[garment];
-  if (addon > 0) {
-    lines.push(line('garment_addon', GARMENT_ADDON_LABEL[garment], pieces, addon));
+  if (sizeStepApplies(supplied)) {
+    const qty2xl = sizes['2XL'] ?? 0;
+    if (qty2xl > 0) {
+      lines.push(line('size_2xl', '2XL size step', qty2xl, sizeUpchargeCents('2XL')));
+    }
+    const bigQty = SIZES.filter((size) => isBigSize(size)).reduce((sum, size) => sum + (sizes[size] ?? 0), 0);
+    if (bigQty > 0) {
+      lines.push(line('big_size', '3XL and larger size step', bigQty, sizeUpchargeCents('3XL')));
+    }
   }
 
   if (positions >= 2) {
-    lines.push(
-      line('second_position', 'Second print position', pieces, tier.secondCents),
-    );
-  }
-
-  const bigQty = SIZES.filter((size) => isBigSize(size)).reduce((sum, size) => sum + (sizes[size] ?? 0), 0);
-  if (bigQty > 0 && PRINTED_BIG_SIZE_UPCHARGE) {
-    lines.push(line('big_size', '3XL and larger', bigQty, PRINT_PRICING.bigSizeUpchargeCents));
-  }
-
-  if (input.customerSupplied) {
-    lines.push(
-      line(
-        'customer_supplied',
-        'Customer-supplied garments',
-        pieces,
-        -PRINT_PRICING.customerSuppliedDiscountCents,
-      ),
-    );
+    lines.push(line('second_position', 'Second print position', pieces, tier.secondCents));
   }
 
   const warnings: string[] = [];
   if (method === 'screen') {
+    const screenTier = tier as typeof tier & { extraColorCents: number };
     const colorCount = colors.reduce((sum, count) => sum + count, 0);
-    if (input.waiveScreenSetup) {
-      warnings.push('Screen setup waived for a repeat order.');
-    } else {
+    const extraColors = colors.reduce((sum, count) => sum + Math.max(0, count - 1), 0);
+    if (extraColors > 0) {
       lines.push(
         line(
-          'screen_setup',
-          `Screen setup (${colorCount} ${colorCount === 1 ? 'color' : 'colors'} across ${positions} ${positions === 1 ? 'position' : 'positions'})`,
-          colorCount,
-          PRINT_PRICING.screenSetupCentsPerColor,
+          'extra_color',
+          `Extra ink colors (${extraColors} per piece)`,
+          pieces * extraColors,
+          screenTier.extraColorCents,
         ),
       );
     }
+    if (input.waiveScreenSetup) {
+      lines.push(
+        line(
+          'screen_credit',
+          'Repeat-order screen credit',
+          colorCount,
+          -PRINT_PRICING.screenRepeatCreditCentsPerColor,
+        ),
+      );
+      warnings.push('Repeat-order screen credit applied.');
+    }
   }
+
+  const orderBeforeFees = lines.reduce((sum, entry) => sum + entry.totalCents, 0);
 
   if (input.artFee) {
     lines.push(line('art_fee', 'Artwork design or cleanup', 1, PRINT_PRICING.artFeeCents));
@@ -382,11 +421,11 @@ export function priceQuote(input: QuoteInput): PriceResult {
 
   let depositBps: number = STANDARD_DEPOSIT_BPS;
   if (turnaround === 'rush') {
-    lines.push(line('rush', 'Rush turnaround (2–3 business days)', 1, PRINT_PRICING.rush.feeCents));
+    lines.push(line('rush', turnaroundFeeLabel('rush'), 1, turnaroundFeeCents('rush', orderBeforeFees)));
     depositBps = PRINT_PRICING.rush.depositBps;
     warnings.push('Rush orders require a 50% deposit now. The balance is due before pickup or delivery.');
   } else if (turnaround === 'same_day') {
-    lines.push(line('same_day', 'Same-day turnaround', 1, PRINT_PRICING.sameDay.feeCents));
+    lines.push(line('same_day', turnaroundFeeLabel('same_day'), 1, turnaroundFeeCents('same_day', orderBeforeFees)));
     depositBps = PRINT_PRICING.sameDay.depositBps;
     warnings.push('Same-day orders are paid in full before we start.');
   } else if (STANDARD_DEPOSIT_BPS >= 10000) {
@@ -419,7 +458,7 @@ export function parseCalculatorFields(fields: CalculatorFields): {
 } {
   const garment = (fields.garment ?? '').trim().toLowerCase();
   const method = (fields.method ?? '').trim().toLowerCase();
-  if (!GARMENTS.has(garment)) return { error: 'Choose a tee, sweater, or hoodie.' };
+  if (!GARMENTS.has(garment)) return { error: 'Choose a tee, long sleeve, sweater, or hoodie.' };
   if (!METHODS.has(method)) return { error: 'Choose DTF, DTG, or screen print.' };
 
   let parsed: unknown;

@@ -204,7 +204,7 @@ const builderLines = lines.length ? lines : [{ label: '', quantity: 1, unit_cent
                         {payload.pricing.needsCustomQuote
                           ? 'Needs a custom price'
                           : payload.adminWaiveScreenSetup
-                            ? 'Screen setup waived'
+                            ? 'Repeat-order screen credit applied'
                             : 'Priced from the price list'}
                       </dd>
                     </div>
@@ -280,7 +280,7 @@ const builderLines = lines.length ? lines : [{ label: '', quantity: 1, unit_cent
                   quote.status !== 'paid' &&
                   quote.status !== 'tracked' &&
                   quote.status !== 'delivered' ? (
-                    <button type="button" data-quote-action="waive-setup">Waive screen setup (repeat order)</button>
+                    <button type="button" data-quote-action="waive-setup">Apply repeat-order screen credit</button>
                   ) : null
                 }
                 <button type="button" data-quote-action="save">Save</button>

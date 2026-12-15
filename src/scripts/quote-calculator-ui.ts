@@ -10,6 +10,7 @@ const FAST_MAX_PIECES = 24;
 
 const GARMENT_BY_LABEL: Record<string, string> = {
   'T-Shirts': 'tee',
+  'Long Sleeves': 'longsleeve',
   Sweaters: 'sweater',
   Hoodies: 'hoodie',
 };

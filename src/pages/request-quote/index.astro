@@ -9,14 +9,14 @@ const formFootnote = 'We usually respond to quote requests within one business h
 const noMinimums = claimText('no-minimums');
 const phone = '(310) 904-2655';
 
-const makeOptions = ['T-Shirts', 'Sweaters', 'Hoodies', 'Hats', 'Polo Shirts', 'Bags', 'Other'] as const;
+const makeOptions = ['T-Shirts', 'Long Sleeves', 'Sweaters', 'Hoodies', 'Hats', 'Polo Shirts', 'Bags', 'Other'] as const;
 const quoteSizes = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'] as const;
 const pieceRanges = [
-  { value: '1-12', label: '1–12' },
-  { value: '13-30', label: '13–30' },
-  { value: '31-60', label: '31–60' },
-  { value: '61-100', label: '61–100' },
-  { value: '101+', label: '101+' },
+  { value: '1-11', label: '1–11' },
+  { value: '12-23', label: '12–23' },
+  { value: '24-47', label: '24–47' },
+  { value: '48-99', label: '48–99' },
+  { value: '100+', label: '100+' },
 ] as const;
 const timingOptions = [
   { value: 'ASAP', label: 'ASAP' },
@@ -292,7 +292,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
       <aside class="rq-copy" aria-labelledby="rq-copy-title">
         <h2 id="rq-copy-title">Get your custom apparel quote fast</h2>
         <p class="rq-copy__lede">
-          Tees, sweaters, and hoodies are quoted by email after you submit. Hats, polos, bags, and other projects stay a custom quote.
+          Tees, long sleeves, sweaters, and hoodies are quoted by email after you submit. Hats, polos, bags, and other projects stay a custom quote.
         </p>
         <ul class="rq-proof">
           <li>Free, no obligation quote.</li>

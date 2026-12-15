@@ -1,10 +1,9 @@
 import studio from '../data/design-studio.json';
-import { PRINT_PRICING } from '../data/print-pricing';
 import { getVariantById } from './catalog';
 import {
   DESIGN_STUDIO_METHOD,
-  PRINTED_BIG_SIZE_UPCHARGE,
   printedUnitCents,
+  sizeUpchargeCents,
   tierFor,
   tierLabel,
   type Garment,
@@ -116,19 +115,14 @@ export function studioPriceExplanation(
   });
   const noun = garment === 'hoodie' ? 'hoodies' : 'tees';
   const parts = [
-    `${tierLabel(tier)} ${noun} are ${formatUsd(each ?? tier.firstCents)} each for one print position.`,
+    `${tierLabel(tier)} ${noun} are ${formatUsd(each ?? tier.unitCents[garment])} each, garment and one print position included.`,
+    `2XL adds ${formatUsd(sizeUpchargeCents('2XL'))} and 3XL and larger add ${formatUsd(sizeUpchargeCents('3XL'))} on those pieces.`,
   ];
-  if (PRINTED_BIG_SIZE_UPCHARGE) {
-    parts.push(`3XL and larger add ${formatUsd(PRINT_PRICING.bigSizeUpchargeCents)} on those pieces.`);
-  }
   parts.push(
     positions >= 2
       ? `A second print position adds ${formatUsd(tier.secondCents)} to each piece. That fee is included.`
       : `A second print position adds ${formatUsd(tier.secondCents)} to each piece.`,
   );
-  if (garment === 'hoodie') {
-    parts.push(`Hoodies add ${formatUsd(PRINT_PRICING.printedGarmentAddCents.hoodie)} to the tee price.`);
-  }
   parts.push('Design Studio uses direct-to-garment pricing.');
   return parts.join(' ');
 }
