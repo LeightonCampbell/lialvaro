@@ -1,0 +1,156 @@
+{
+  "_notes": "House blank apparel sold unprinted. To add a real Gildan (or other) style: set brand and style on the product, replace or extend colors (name + 3-letter sku code + optional hex), then run `node scripts/gen-blank-sql.mjs > migrations/NNNN_blank_catalog_update.sql` and apply that migration to D1 before deploying. Prices come from src/data/print-pricing.ts (blankCents plus size steps), never from this file. Variant ids are var_<product key>_<size>_<color>.",
+  "vendorId": "vnd_lialvaro_blanks",
+  "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL",
+    "2XL",
+    "3XL",
+    "4XL",
+    "5XL"
+  ],
+  "products": [
+    {
+      "key": "tee",
+      "id": "prd_blank_tee",
+      "idKey": "blank_tee",
+      "slug": "blank-tee",
+      "garment": "tee",
+      "name": "Blank Tee",
+      "skuCode": "TEE",
+      "description": "Blank classic tee, sold unprinted. Brand to be confirmed. Colors shown are stand-ins until the blank supplier is named.",
+      "imageUrl": "/studio/tee-front.jpg",
+      "brand": null,
+      "style": null,
+      "colors": [
+        {
+          "name": "Black",
+          "code": "BLK",
+          "hex": "#1b2233"
+        },
+        {
+          "name": "White",
+          "code": "WHT",
+          "hex": "#f5f5f5"
+        },
+        {
+          "name": "Navy",
+          "code": "NVY",
+          "hex": "#1f2a44"
+        },
+        {
+          "name": "Grey",
+          "code": "GRY",
+          "hex": "#9a9a9a"
+        }
+      ]
+    },
+    {
+      "key": "longsleeve",
+      "id": "prd_blank_longsleeve",
+      "idKey": "blank_longsleeve",
+      "slug": "blank-long-sleeve",
+      "garment": "longsleeve",
+      "name": "Blank Long Sleeve Tee",
+      "skuCode": "LST",
+      "description": "Blank long sleeve tee, sold unprinted. Brand to be confirmed. Colors shown are stand-ins until the blank supplier is named.",
+      "imageUrl": "/images/products/blank-long-sleeve.svg",
+      "brand": null,
+      "style": null,
+      "colors": [
+        {
+          "name": "Black",
+          "code": "BLK",
+          "hex": "#1b2233"
+        },
+        {
+          "name": "White",
+          "code": "WHT",
+          "hex": "#f5f5f5"
+        },
+        {
+          "name": "Navy",
+          "code": "NVY",
+          "hex": "#1f2a44"
+        },
+        {
+          "name": "Grey",
+          "code": "GRY",
+          "hex": "#9a9a9a"
+        }
+      ]
+    },
+    {
+      "key": "sweater",
+      "id": "prd_blank_sweater",
+      "idKey": "blank_sweater",
+      "slug": "blank-sweater",
+      "garment": "sweater",
+      "name": "Blank Sweater",
+      "skuCode": "SWT",
+      "description": "Blank crewneck sweatshirt, sold unprinted. Brand to be confirmed. Colors shown are stand-ins until the blank supplier is named.",
+      "imageUrl": "/images/products/blank-sweater.svg",
+      "brand": null,
+      "style": null,
+      "colors": [
+        {
+          "name": "Black",
+          "code": "BLK",
+          "hex": "#1b2233"
+        },
+        {
+          "name": "White",
+          "code": "WHT",
+          "hex": "#f5f5f5"
+        },
+        {
+          "name": "Navy",
+          "code": "NVY",
+          "hex": "#1f2a44"
+        },
+        {
+          "name": "Grey",
+          "code": "GRY",
+          "hex": "#9a9a9a"
+        }
+      ]
+    },
+    {
+      "key": "hoodie",
+      "id": "prd_blank_hoodie",
+      "idKey": "blank_hoodie",
+      "slug": "blank-hoodie",
+      "garment": "hoodie",
+      "name": "Blank Hoodie",
+      "skuCode": "HOD",
+      "description": "Blank pullover hoodie, sold unprinted. Brand to be confirmed. Colors shown are stand-ins until the blank supplier is named.",
+      "imageUrl": "/studio/hoodie-front.jpg",
+      "brand": null,
+      "style": null,
+      "colors": [
+        {
+          "name": "Black",
+          "code": "BLK",
+          "hex": "#1b2233"
+        },
+        {
+          "name": "White",
+          "code": "WHT",
+          "hex": "#f5f5f5"
+        },
+        {
+          "name": "Navy",
+          "code": "NVY",
+          "hex": "#1f2a44"
+        },
+        {
+          "name": "Grey",
+          "code": "GRY",
+          "hex": "#9a9a9a"
+        }
+      ]
+    }
+  ]
+}

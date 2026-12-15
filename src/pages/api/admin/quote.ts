@@ -72,7 +72,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
       payload = {};
     }
     if (!payload.calculatorInput || payload.calculatorInput.method !== 'screen') {
-      return json({ error: 'Screen setup can only be waived on a screen-print calculator quote.' }, 400);
+      return json({ error: 'The repeat-order screen credit only applies to a screen-print calculator quote.' }, 400);
     }
     const priced = priceQuote({ ...payload.calculatorInput, waiveScreenSetup: true });
     if (!priced.ok) return json({ error: priced.errors.join(' ') || 'This quote cannot be repriced.' }, 400);

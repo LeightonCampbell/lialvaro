@@ -4,6 +4,7 @@ import Button from '../../components/ds/Button.astro';
 import { getProductBySlug, listProducts } from '../../lib/catalog';
 import { formatUsd } from '../../lib/pricing';
 import { claimText } from '../../lib/claims';
+import { PRINT_PRICING } from '../../data/print-pricing';
 import { listStores } from '../../lib/stores';
 
 export function getStaticPaths() {
@@ -20,6 +21,9 @@ const sameDay = claimText('same-day-printing');
 const sizes = [...new Set(product.variants.map((v) => v.size).filter(Boolean))];
 const colors = [...new Set(product.variants.map((v) => v.color).filter(Boolean))];
 const defaultVariant = product.variants[0];
+const blankBrand = [product.brand, product.style].filter(Boolean).join(' ');
+const sizeStep2xl = formatUsd(PRINT_PRICING.sizeUpchargeCents['2XL']);
+const sizeStepBig = formatUsd(PRINT_PRICING.sizeUpchargeCents['3XL']);
 const gallery =
   product.galleryUrls?.length
     ? product.galleryUrls
@@ -67,7 +71,9 @@ const storeOptions = listStores()
         <p class="vendor">
           {
             product.category === 'blanks'
-              ? 'Blank garment. Brand to be confirmed — colors are stand-ins.'
+              ? blankBrand
+                ? `Blank garment. ${blankBrand}.`
+                : 'Blank garment. Brand to be confirmed — colors are stand-ins.'
               : (
                   <>
                     Design by <strong>{product.vendor.name}</strong>
@@ -75,7 +81,7 @@ const storeOptions = listStores()
                 )
           }
         </p>
-        {product.category === 'blanks' ? <p class="note">3XL, 4XL, and 5XL are $2 more per piece.</p> : null}
+        {product.category === 'blanks' ? <p class="note">2XL is {sizeStep2xl} more per piece. 3XL, 4XL, and 5XL are {sizeStepBig} more per piece.</p> : null}
         <p class="price" id="pdpPrice">{formatUsd(defaultVariant.retailPriceCents)}</p>
         <p>{product.description}</p>
         {sameDay ? <p class="note">{sameDay}</p> : null}
