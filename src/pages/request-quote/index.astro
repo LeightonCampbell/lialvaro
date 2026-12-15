@@ -108,7 +108,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
                     ))
                   }
                 </div>
-                <p class="rq-hint">3XL and larger add $2 per piece. Quantities are combined for the price tier.</p>
+                <p class="rq-hint">Enter a quantity for each size you need. Sizes are combined into one order.</p>
               </fieldset>
 
               <fieldset class="rq-fieldset">
@@ -127,7 +127,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
                   <label class="rq-chip"><input type="radio" name="positions" value="2" /><span>2 positions</span></label>
                   <label class="rq-chip"><input type="radio" name="positions" value="specialty" /><span>Specialty</span></label>
                 </div>
-                <p class="rq-hint">Specialty means sleeves, a third location, oversized art, or a size we don’t list. We’ll price that with you.</p>
+                <p class="rq-hint">Specialty means sleeves, a third location, oversized art, or a size we don’t list. We’ll follow up by email.</p>
               </fieldset>
 
               <div data-screen-colors hidden>
@@ -141,16 +141,16 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
                     <input id="rq-colors-2" data-color-slot="1" type="number" min="1" step="1" inputmode="numeric" value="1" />
                   </div>
                 </div>
-                <p class="rq-hint">Screen printing starts at 24 pieces. Setup is $20 per color per position.</p>
+                <p class="rq-hint">Screen printing starts at 24 pieces.</p>
               </div>
 
               <label class="rq-check">
                 <input type="checkbox" name="art_fee" value="yes" data-art-fee />
-                <span>I need design help or artwork cleanup (+$75)</span>
+                <span>Add design help or artwork cleanup</span>
               </label>
               <label class="rq-check">
                 <input type="checkbox" name="customer_supplied" value="yes" data-customer-supplied />
-                <span>I’m supplying the garments (−$5 per piece, no blank charge)</span>
+                <span>I'm supplying the garments</span>
               </label>
               <div class="rq-field" data-supplied-material hidden>
                 <label for="rq-material">Garment material</label>
@@ -164,7 +164,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
                   <label class="rq-chip"><input type="radio" name="turnaround" value="rush" /><span>Rush 2–3 days</span></label>
                   <label class="rq-chip"><input type="radio" name="turnaround" value="same_day" /><span>Same day</span></label>
                 </div>
-                <p class="rq-hint">Rush is +$100 and same-day is +$50. Both are DTG or DTF only, up to 24 pieces.</p>
+                <p class="rq-hint">Rush and same-day are DTG or DTF only, up to 24 pieces.</p>
               </fieldset>
 
               <fieldset class="rq-fieldset">
@@ -173,7 +173,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
                   <label class="rq-chip"><input type="radio" name="fulfillment" value="ship" checked /><span>Ship</span></label>
                   <label class="rq-chip"><input type="radio" name="fulfillment" value="pickup" /><span>Pickup (free)</span></label>
                 </div>
-                <p class="rq-hint">Shipping is calculated at fulfillment. It is not included in this total.</p>
+                <p class="rq-hint">If you ship, the carrier cost is calculated when we fulfill the order. Pickup is local.</p>
               </fieldset>
             </div>
 
@@ -218,9 +218,6 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
             </div>
 
             <div class="rq-summary" data-quote-summary hidden aria-live="polite">
-              <p class="rq-summary__label">Your price</p>
-              <ul data-quote-lines></ul>
-              <div data-quote-totals></div>
               <p class="rq-summary__note" data-quote-note></p>
             </div>
 
@@ -295,7 +292,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
       <aside class="rq-copy" aria-labelledby="rq-copy-title">
         <h2 id="rq-copy-title">Get your custom apparel quote fast</h2>
         <p class="rq-copy__lede">
-          Tees, sweaters, and hoodies are priced on this form. Hats, polos, bags, and other projects stay a custom quote.
+          Tees, sweaters, and hoodies are quoted by email after you submit. Hats, polos, bags, and other projects stay a custom quote.
         </p>
         <ul class="rq-proof">
           <li>Free, no obligation quote.</li>
@@ -451,10 +448,9 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
         return;
       }
       const quoteState = calculator.getState();
-      if (quoteState.mode === 'calculator') {
-        const result = quoteState.result;
-        if (!result || (!result.ok && !result.needsCustomQuote)) {
-          setError(result?.errors[0] || 'Complete the sizes and print options to see a price.');
+        if (quoteState.mode === 'calculator') {
+        if (quoteState.blocked) {
+          setError(quoteState.message || 'Complete the sizes and print options.');
           return;
         }
         setStep(2);
@@ -556,9 +552,9 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
           window.dispatchEvent(new CustomEvent('lialvaro:quote-submitted'));
           let next = '/request-quote/thanks/';
           try {
-            const body = (await res.json()) as { token?: string; payable?: boolean };
-            if (body.token && /^[a-f0-9]{36}$/.test(body.token)) {
-              next = `/request-quote/thanks/?token=${body.token}${body.payable ? '&pay=1' : ''}`;
+            const body = (await res.json()) as { redirect?: string };
+            if (typeof body.redirect === 'string' && body.redirect.startsWith('/request-quote/thanks')) {
+              next = body.redirect;
             }
           } catch {
             /* thanks page still confirms the request */

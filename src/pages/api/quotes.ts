@@ -1,8 +1,9 @@
 import type { APIRoute } from 'astro';
 import { getDb, insertAuditEvent, newId } from '../../lib/db';
-import { sendOwnerEmail, type EmailAttachment } from '../../lib/email';
+import { sendCustomerEmail, sendOwnerEmail, type EmailAttachment } from '../../lib/email';
 import { formatUsd } from '../../lib/pricing';
 import { parseCalculatorFields, priceQuote } from '../../lib/print-pricing';
+import { buildCalculatorOwnerEmail, customerEmailFromQuote, publicQuoteAck } from '../../lib/quote-email';
 import { quotePublicToken, replaceQuoteLines } from '../../lib/quotes';
 import { allowAction, clientAddress } from '../../lib/rate-limit';
 import { turnstileError } from '../../lib/turnstile';
@@ -213,6 +214,30 @@ async function handleCalculatorQuote(opts: {
   });
 
   const page = new URL(`/quotes/${token}/`, opts.url.origin).toString();
+  const summary = [
+    `Making: ${designTypes.join(', ')}`,
+    parsed.color ? `Color: ${parsed.color}` : '',
+    `Method: ${parsed.input.method.toUpperCase()}`,
+    `Pieces: ${String(priced.pieceCount || 'as described')}`,
+    parsed.input.positions ? `Positions: ${parsed.input.placement === 'specialty' ? 'specialty' : parsed.input.positions}` : '',
+    parsed.input.artFee ? 'Design help: yes' : '',
+    parsed.input.customerSupplied ? 'Customer is supplying the garments' : '',
+    priced.turnaroundLabel ? `Turnaround: ${priced.turnaroundLabel}` : '',
+    priced.shippingLabel || '',
+  ].filter(Boolean);
+  const customerMail = customerEmailFromQuote({
+    firstName: opts.firstName,
+    summary,
+    notes: opts.notes,
+    quoteUrl: page,
+    priced: manual ? null : priced,
+  });
+  const customerSent = await sendCustomerEmail({
+    to: opts.email,
+    subject: customerMail.subject,
+    text: customerMail.text,
+    html: customerMail.html,
+  });
   const moneyLines = manual
     ? ['Needs custom pricing. No total was saved.']
     : [
@@ -221,45 +246,35 @@ async function handleCalculatorQuote(opts: {
         ),
         `Subtotal: ${formatUsd(priced.subtotalCents)}`,
         `Total: ${formatUsd(priced.totalCents)}`,
-        `Due now: ${formatUsd(priced.depositCents)}`,
+        `Deposit due: ${formatUsd(priced.depositCents)}`,
         priced.balanceCents > 0 ? `Balance: ${formatUsd(priced.balanceCents)}` : '',
         `Turnaround: ${priced.turnaroundLabel}`,
         priced.shippingLabel,
+        `Quote token: ${token}`,
       ];
 
-  const emailed = await sendOwnerEmail({
+  await sendOwnerEmail({
     subject: manual
       ? `Custom quote needed — ${opts.firstName} ${opts.lastName}`
       : `Priced quote — ${opts.firstName} ${opts.lastName}`,
-    text: [
-      `${opts.firstName} ${opts.lastName}`,
-      opts.email,
-      opts.phone,
-      `Making: ${designTypes.join(', ')}`,
-      parsed.color ? `Color: ${parsed.color}` : '',
-      `Method: ${parsed.input.method.toUpperCase()}`,
-      `Pieces: ${priced.pieceCount}`,
-      opts.notes ? `Notes: ${opts.notes}` : '',
-      '',
-      ...moneyLines.filter(Boolean),
-      '',
-      `Customer page: ${page}`,
-      `Admin: ${opts.url.origin}/admin/`,
-    ]
-      .filter((line) => line !== '')
-      .join('\n'),
+    replyTo: opts.email,
+    text: buildCalculatorOwnerEmail({
+      customerSent,
+      firstName: opts.firstName,
+      lastName: opts.lastName,
+      email: opts.email,
+      phone: opts.phone,
+      summary,
+      notes: opts.notes,
+      moneyLines,
+      quoteUrl: page,
+      adminUrl: `${opts.url.origin}/admin/`,
+      token,
+    }),
     attachments,
   });
 
-  return json({
-    ok: true,
-    emailed,
-    token,
-    payable: !manual && priced.payable,
-    needsCustomQuote: manual,
-    filesAttached: attachedNames.length,
-    filesSkipped: skippedNames.length,
-  });
+  return json(publicQuoteAck(opts.email, customerSent));
 }
 
 export const POST: APIRoute = async ({ request, url }) => {
@@ -392,25 +407,47 @@ export const POST: APIRoute = async ({ request, url }) => {
     return lines;
   })();
 
-  const emailed = await sendOwnerEmail({
+  const inquirySummary = [
+    service ? `Service: ${service}` : '',
+    `Making: ${designTypes.join(', ')}`,
+    projectDescription ? `Project: ${projectDescription}` : '',
+    piecesRange ? `Piece range: ${piecesRange}` : '',
+    `Pieces: ${pieceCount}`,
+    timing ? `Timing: ${timing}` : '',
+    needByDate ? `Need by: ${needByDate}` : '',
+    colors ? `Colors: ${colors}` : '',
+    blanks === 'yes' || blanks === 'no' ? `Providing blanks: ${blanks}` : '',
+    material ? `Material: ${material}` : '',
+  ].filter(Boolean);
+  const customerMail = customerEmailFromQuote({
+    firstName,
+    summary: inquirySummary,
+    notes,
+    quoteUrl: page,
+    priced: null,
+  });
+  const customerSent = await sendCustomerEmail({
+    to: email,
+    subject: customerMail.subject,
+    text: customerMail.text,
+    html: customerMail.html,
+  });
+
+  await sendOwnerEmail({
     subject: `New quote request — ${firstName} ${lastName}`,
+    replyTo: email,
     text: [
+      customerSent
+        ? ''
+        : `Customer email FAILED for ${email}. The request was saved. Follow up manually: ${page}`,
       `${firstName} ${lastName}`,
       email,
       phone,
-      service ? `Service: ${service}` : 'Service: not chosen',
-      `Making: ${designTypes.join(', ')}`,
-      projectDescription ? `Project: ${projectDescription}` : '',
-      piecesRange ? `Piece range: ${piecesRange}` : '',
-      `Pieces: ${pieceCount}`,
-      timing ? `Timing: ${timing}` : '',
-      needByDate ? `Need by: ${needByDate}` : '',
-      colors ? `Colors: ${colors}` : '',
-      blanks === 'yes' || blanks === 'no' ? `Providing blanks: ${blanks}` : '',
-      material ? `Material: ${material}` : '',
+      ...inquirySummary,
       notes ? `Notes: ${notes}` : '',
       ...fileLines,
       '',
+      'No price yet. This request needs a manual quote.',
       `Build the quote: ${url.origin}/admin/`,
       `Customer page: ${page}`,
     ]
@@ -419,10 +456,5 @@ export const POST: APIRoute = async ({ request, url }) => {
     attachments,
   });
 
-  return json({
-    ok: true,
-    emailed,
-    filesAttached: attachedNames.length,
-    filesSkipped: skippedNames.length,
-  });
+  return json(publicQuoteAck(email, customerSent));
 };

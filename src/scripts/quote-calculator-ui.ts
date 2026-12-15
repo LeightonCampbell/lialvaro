@@ -1,5 +1,12 @@
-import { formatUsd } from '../lib/pricing';
-import { parseCalculatorFields, priceQuote, SIZES, type PriceResult } from '../lib/print-pricing';
+/**
+ * Field handling for /request-quote/. Does not import the price list.
+ * The server recomputes every total. These checks only mirror eligibility
+ * messages (screen minimum, rush / same-day) and never show a dollar amount.
+ */
+
+const SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'] as const;
+const SCREEN_MIN_PIECES = 24;
+const FAST_MAX_PIECES = 24;
 
 const GARMENT_BY_LABEL: Record<string, string> = {
   'T-Shirts': 'tee',
@@ -9,7 +16,8 @@ const GARMENT_BY_LABEL: Record<string, string> = {
 
 export type CalculatorUiState = {
   mode: 'unset' | 'inquiry' | 'calculator';
-  result: PriceResult | null;
+  blocked: boolean;
+  message: string;
 };
 
 function field(form: HTMLFormElement, selector: string): HTMLInputElement | null {
@@ -49,6 +57,7 @@ function readFields(form: HTMLFormElement) {
     garment: GARMENT_BY_LABEL[selectedMake(form)] ?? '',
     color: color instanceof HTMLSelectElement || color instanceof HTMLInputElement ? color.value : '',
     sizesJson: JSON.stringify(sizes),
+    pieces: Object.values(sizes).reduce((sum, qty) => sum + qty, 0),
     method: method instanceof HTMLInputElement ? method.value : '',
     positions: positions instanceof HTMLInputElement ? positions.value : '',
     colorsPerPosition: colors.join(','),
@@ -59,48 +68,47 @@ function readFields(form: HTMLFormElement) {
   };
 }
 
-function renderSummary(form: HTMLFormElement, result: PriceResult | null, active: boolean) {
+function validate(fields: ReturnType<typeof readFields>): { blocked: boolean; message: string } {
+  const specialty = fields.positions === 'specialty';
+  if (!fields.method) return { blocked: true, message: 'Choose a print method.' };
+  if (fields.pieces < 1) return { blocked: true, message: 'Enter a quantity for at least one size.' };
+  if (specialty) {
+    return {
+      blocked: false,
+      message: "This placement needs a custom quote. We'll email you to follow up.",
+    };
+  }
+  if (fields.method === 'screen' && fields.pieces < SCREEN_MIN_PIECES) {
+    return { blocked: true, message: 'Screen printing starts at 24 pieces.' };
+  }
+  if (fields.method === 'screen') {
+    const colors = fields.colorsPerPosition.split(',').filter(Boolean);
+    const needed = fields.positions === '2' ? 2 : 1;
+    if (colors.length < needed || colors.some((count) => Number(count) < 1)) {
+      return { blocked: true, message: 'Enter the number of ink colors for each screen position.' };
+    }
+  }
+  if (
+    (fields.turnaround === 'rush' || fields.turnaround === 'same_day') &&
+    (fields.method === 'screen' || fields.pieces > FAST_MAX_PIECES)
+  ) {
+    const name = fields.turnaround === 'rush' ? 'Rush' : 'Same-day';
+    return { blocked: true, message: `${name} is only available for DTG and DTF, up to 24 pieces.` };
+  }
+  return { blocked: false, message: "We'll email your itemized quote after you submit. Nothing is charged yet." };
+}
+
+function renderNote(form: HTMLFormElement, message: string, active: boolean) {
   const box = form.querySelector('[data-quote-summary]');
-  if (!(box instanceof HTMLElement)) return;
-  if (!active || !result) {
-    box.hidden = true;
-    return;
-  }
-  box.hidden = false;
-  const lines = box.querySelector('[data-quote-lines]');
-  const totals = box.querySelector('[data-quote-totals]');
-  const note = box.querySelector('[data-quote-note]');
-  if (lines instanceof HTMLElement) {
-    if (result.needsCustomQuote || !result.lines.length) {
-      lines.innerHTML = '';
-    } else {
-      lines.innerHTML = result.lines
-        .map(
-          (entry) =>
-            `<li><span>${entry.label}</span><strong>${formatUsd(entry.totalCents)}</strong></li>`,
-        )
-        .join('');
-    }
-  }
-  if (totals instanceof HTMLElement) {
-    if (result.ok) {
-      const balance =
-        result.balanceCents > 0 ? `<p>Balance later ${formatUsd(result.balanceCents)}</p>` : '';
-      totals.innerHTML = `<p>Subtotal ${formatUsd(result.subtotalCents)}</p><p>Total ${formatUsd(result.totalCents)}</p><p>Due now ${formatUsd(result.depositCents)}</p>${balance}<p>${result.turnaroundLabel}</p><p>${result.shippingLabel}</p>`;
-    } else {
-      totals.innerHTML = '';
-    }
-  }
-  if (note instanceof HTMLElement) {
-    const messages = result.ok ? result.warnings : [...result.errors, ...result.warnings];
-    note.textContent = messages.join(' ');
-  }
+  const note = form.querySelector('[data-quote-note]');
+  if (box instanceof HTMLElement) box.hidden = !active;
+  if (note instanceof HTMLElement) note.textContent = active ? message : '';
 }
 
 export function bindQuoteCalculator(form: HTMLFormElement): { getState: () => CalculatorUiState } {
   const calculator = form.querySelector('[data-calculator]');
   const inquiry = form.querySelector('[data-inquiry]');
-  let state: CalculatorUiState = { mode: 'unset', result: null };
+  let state: CalculatorUiState = { mode: 'unset', blocked: false, message: '' };
 
   function sync() {
     const make = selectedMake(form);
@@ -138,39 +146,18 @@ export function bindQuoteCalculator(form: HTMLFormElement): { getState: () => Ca
     const material = form.querySelector('[data-supplied-material]');
     if (material instanceof HTMLElement) material.hidden = !(supplied?.checked && mode === 'calculator');
 
-    let result: PriceResult | null = null;
+    let next: CalculatorUiState = { mode, blocked: false, message: '' };
     if (mode === 'calculator') {
       const fields = readFields(form);
       const sizesInput = field(form, '[data-sizes-json]');
       const colorsInput = field(form, '[data-colors]');
       if (sizesInput) sizesInput.value = fields.sizesJson;
       if (colorsInput) colorsInput.value = fields.colorsPerPosition;
-      const parsed = parseCalculatorFields(fields);
-      result = parsed.input ? priceQuote(parsed.input) : null;
-      if (!parsed.input && parsed.error) {
-        result = {
-          ok: false,
-          needsCustomQuote: false,
-          payable: false,
-          errors: [parsed.error],
-          warnings: [],
-          lines: [],
-          subtotalCents: 0,
-          totalCents: 0,
-          depositCents: 0,
-          balanceCents: 0,
-          depositBps: 0,
-          turnaround: 'standard',
-          turnaroundLabel: '',
-          shippingLabel: '',
-          pieceCount: 0,
-          method: null,
-          garment: null,
-        };
-      }
+      const check = validate(fields);
+      next = { mode, blocked: check.blocked, message: check.message };
     }
-    state = { mode, result };
-    renderSummary(form, result, mode === 'calculator');
+    state = next;
+    renderNote(form, next.message, mode === 'calculator');
   }
 
   form.addEventListener('input', sync);

@@ -1,0 +1,15 @@
+Alex Rivera
+alex@example.com
+(310) 904-2655
+Making: T-Shirts
+Color: Black
+Method: DTG
+Pieces: 10
+DTG tee, M, 1 position × 10 = $220.00
+Subtotal: $220.00
+Total: $220.00
+Deposit due: $220.00
+Pickup (free)
+Quote token: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+Customer page: https://www.lialvaro.com/quotes/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/
+Admin: https://www.lialvaro.com/admin/

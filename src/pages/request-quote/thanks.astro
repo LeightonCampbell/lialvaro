@@ -16,12 +16,10 @@ const phoneHref = 'tel:3109042655';
     <div class="rqt__card">
       <div class="rqt__check" aria-hidden="true">✓</div>
       <p class="rqt__eyebrow">Request received</p>
-      <h1>Thanks — we’re on it!</h1>
+      <h1>Thanks — check your email</h1>
       <p class="rqt__lede">
-        We’ve got your details. {replyClaim}
-      </p>
-      <p class="rqt__ready" id="quoteReady" hidden>
-        <a id="quoteReadyLink" href="/quotes/">Review your quote</a>
+        We emailed your quote<span id="emailedToWrap" hidden> to <strong id="emailedTo"></strong></span>.
+        Check your inbox and your spam folder. {replyClaim}
       </p>
 
       <div class="rqt__help">
@@ -50,20 +48,26 @@ const phoneHref = 'tel:3109042655';
         </a>
       </div>
 
-      <p class="rqt__foot">Check your inbox — a confirmation is on its way when email is configured. Real humans in Los Angeles.</p>
+      <p class="rqt__foot">Reply to that email if you have questions, or call {phone}. Real humans in Los Angeles.</p>
     </div>
   </div>
 </Layout>
 
 <script>
   const params = new URLSearchParams(window.location.search);
-  const token = params.get('token') ?? '';
-  const ready = document.getElementById('quoteReady');
-  const link = document.getElementById('quoteReadyLink');
-  if (/^[a-f0-9]{36}$/.test(token) && ready && link instanceof HTMLAnchorElement) {
-    link.href = `/quotes/${token}/`;
-    link.textContent = params.get('pay') === '1' ? 'Review your quote and pay' : 'View your request';
-    ready.hidden = false;
+  const email = params.get('email') ?? '';
+  const wrap = document.getElementById('emailedToWrap');
+  const target = document.getElementById('emailedTo');
+  if (params.get('sent') === '0') {
+    const lede = document.querySelector('.rqt__lede');
+    if (lede) {
+      lede.textContent = email.includes('@')
+        ? `We saved your request for ${email}. If an email does not arrive, call (310) 904-2655.`
+        : 'We saved your request. If an email does not arrive, call (310) 904-2655.';
+    }
+  } else if (email.includes('@') && email.length < 200 && wrap && target) {
+    target.textContent = email;
+    wrap.hidden = false;
   }
 </script>
 

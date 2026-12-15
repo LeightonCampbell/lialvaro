@@ -48,6 +48,21 @@ See `docs/OWNER_LOCKS.md`.
 
 Set the same names with `wrangler secret put` before a production deploy. Do not commit `.dev.vars`. Without `TURNSTILE_SECRET_KEY`, production quote and sign-in requests fail closed. Local dev skips Turnstile until both keys are set.
 
+### Turnstile site key is baked in at build time
+
+`/request-quote/` and `/contact/` are prerendered. They read `TURNSTILE_SITE_KEY` while `npm run build` runs (from the environment or `.dev.vars`). If that key is missing, the built HTML omits the `cf-turnstile` widget and production quote and contact forms cannot be verified.
+
+`/account/` is server-rendered. Its widget appears when the Worker can read `TURNSTILE_SITE_KEY` at request time, so that name must also be a Worker secret.
+
+`npm run build` checks the prerendered HTML only when `REQUIRE_TURNSTILE=1`. CI does not set that flag, so a build without the key still succeeds. `npm run deploy` does not set it by itself; export it for a production build:
+
+```bash
+REQUIRE_TURNSTILE=1 npm run build
+npm run deploy
+```
+
+The check script is `scripts/check-turnstile-build.mjs`. It fails the build when the flag is set and `/request-quote/` or `/contact/` HTML has no `cf-turnstile` widget.
+
 Apply `migrations/0002_members.sql`, `migrations/0003_broker_quotes.sql`, and `migrations/0004_blank_apparel.sql` to the remote D1 database as part of that deploy. Local apply does not update production. `0004` adds unprinted blanks and an `orders.fulfillment` column (`ship` or `pickup`). Apply it before the Worker that writes `fulfillment` is deployed.
 
 D1 binding: `DB` in `wrangler.jsonc` (replace placeholder `database_id` before deploy).
