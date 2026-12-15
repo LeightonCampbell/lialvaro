@@ -3,6 +3,7 @@ import { isOwnerEmail, readSession, SESSION_COOKIE } from '../../../lib/auth';
 import { getDb, insertAuditEvent } from '../../../lib/db';
 import { sendCustomerEmail } from '../../../lib/email';
 import { getAppEnv } from '../../../lib/env';
+import { priceQuote, type QuoteInput } from '../../../lib/print-pricing';
 import {
   amountDueCents,
   dollarsToCents,
@@ -55,6 +56,60 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
   if (!quote) return json({ error: 'Unknown quote.' }, 404);
 
   const action = String(body.action ?? '');
+
+  if (action === 'waive-setup') {
+    if (quote.status === 'paid' || quote.status === 'tracked' || quote.status === 'delivered') {
+      return json({ error: 'This quote is already paid.' }, 400);
+    }
+    const stored = await db
+      .prepare('SELECT payload_json FROM quotes WHERE id = ?')
+      .bind(quoteId)
+      .first<{ payload_json: string }>();
+    let payload: { calculatorInput?: QuoteInput; adminWaiveScreenSetup?: boolean; pricing?: unknown } = {};
+    try {
+      payload = JSON.parse(stored?.payload_json || '{}') as typeof payload;
+    } catch {
+      payload = {};
+    }
+    if (!payload.calculatorInput || payload.calculatorInput.method !== 'screen') {
+      return json({ error: 'Screen setup can only be waived on a screen-print calculator quote.' }, 400);
+    }
+    const priced = priceQuote({ ...payload.calculatorInput, waiveScreenSetup: true });
+    if (!priced.ok) return json({ error: priced.errors.join(' ') || 'This quote cannot be repriced.' }, 400);
+    await replaceQuoteLines(
+      db,
+      quoteId,
+      priced.lines.map((entry) => ({
+        label: entry.label,
+        quantity: entry.quantity,
+        unitCents: entry.unitCents,
+      })),
+    );
+    payload.adminWaiveScreenSetup = true;
+    payload.pricing = {
+      needsCustomQuote: false,
+      shippingLabel: priced.shippingLabel,
+      turnaround: priced.turnaroundLabel,
+      warnings: priced.warnings,
+      totalCents: priced.totalCents,
+      depositCents: priced.depositCents,
+      balanceCents: priced.balanceCents,
+    };
+    await db
+      .prepare(
+        `UPDATE quotes
+         SET status = 'quoted', total_cents = ?, deposit_cents = ?, payload_json = ?,
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?`,
+      )
+      .bind(priced.totalCents, priced.depositCents, JSON.stringify(payload), quoteId)
+      .run();
+    await insertAuditEvent(db, 'quote', quoteId, 'screen_setup_waived', {
+      total: priced.totalCents,
+      deposit: priced.depositCents,
+    });
+    return json({ ok: true });
+  }
 
   if (action === 'save' || action === 'send') {
     const lines: QuoteLine[] = [];

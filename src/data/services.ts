@@ -88,7 +88,7 @@ export const services: StudioService[] = [
     steps: [
       { title: 'Send the art', body: 'Vector or high-res PNG keeps transfer edges clean.' },
       { title: 'Choose press areas', body: 'Chest, sleeve, back — tell us every placement.' },
-      { title: 'We print & press', body: 'Film produced and applied in-house for consistent results.' },
+      { title: 'We print & press', body: 'Film produced and pressed for consistent results.' },
     ],
     formIntro: 'Get a DTF / heat-transfer quote tailored to your garments and placements.',
     askColors: false,

@@ -55,28 +55,30 @@ export const POST: APIRoute = async ({ request, url }) => {
 
   const stripe = getStripe(env.STRIPE_SECRET_KEY);
   const deposit = quote.deposit_cents > 0 && quote.deposit_cents < quote.total_cents;
+  const stripeSafe =
+    !deposit && lines.length > 0 && lines.every((line) => line.unit_cents >= 50 && line.quantity > 0);
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',
     customer_email: quote.email ?? undefined,
-    line_items: deposit
-      ? [
-          {
-            price_data: {
-              currency: 'usd',
-              product_data: { name: 'Quote deposit' },
-              unit_amount: due,
-            },
-            quantity: 1,
-          },
-        ]
-      : lines.map((line) => ({
+    line_items: stripeSafe
+      ? lines.map((line) => ({
           price_data: {
             currency: 'usd' as const,
             product_data: { name: line.label },
             unit_amount: line.unit_cents,
           },
           quantity: line.quantity,
-        })),
+        }))
+      : [
+          {
+            price_data: {
+              currency: 'usd',
+              product_data: { name: deposit ? 'Quote deposit' : 'Custom print order' },
+              unit_amount: due,
+            },
+            quantity: 1,
+          },
+        ],
     success_url: `${url.origin}/quotes/${token}/?paid=1`,
     cancel_url: `${url.origin}/quotes/${token}/`,
     metadata: {

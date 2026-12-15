@@ -2,13 +2,13 @@ import { Canvas, Control, FabricImage, IText, type FabricObject } from 'fabric';
 import studio from '../data/design-studio.json';
 import {
   designedSideKeys,
-  isBigTeeSize,
   isStudioTee,
+  isStudioTiered,
   printBoxPx,
   sideObjectCount,
+  studioPieceCents,
+  studioPriceExplanation,
   teeQtyMax,
-  teeTier,
-  teeUnitCents,
   type StudioPlacement,
   type StudioProduct,
 } from '../lib/design-studio';
@@ -372,7 +372,12 @@ export function initDesignStudio() {
 
   function unitCentsForSize(size: string, total = pieceCount()) {
     const positions = Math.max(1, designedKeys().length);
-    if (isStudioTee(product)) return teeUnitCents({ totalPieces: total, size, printPositions: positions });
+    if (isStudioTiered(product)) {
+      return (
+        studioPieceCents(product, { totalPieces: Math.max(1, total), size, printPositions: positions }) ??
+        Number(priceEl.dataset.cents ?? '0')
+      );
+    }
     return Number(priceEl.dataset.cents ?? '0');
   }
 
@@ -383,12 +388,16 @@ export function initDesignStudio() {
 
   function syncQtyTotals() {
     const total = pieceCount();
-    const tee = isStudioTee(product);
+    const tiered = isStudioTiered(product);
     const subtotal = orderCents();
     const units = adultSizes()
       .filter((size) => (sizeQty.get(size) ?? 0) > 0)
       .map((size) => unitCentsForSize(size, total));
-    const each = units.length ? Math.min(...units) : tee ? teeTier(Math.max(1, total)).cents : Number(priceEl.dataset.cents ?? '0');
+    const each = units.length
+      ? Math.min(...units)
+      : tiered
+        ? unitCentsForSize('M', Math.max(1, total))
+        : Number(priceEl.dataset.cents ?? '0');
     const mixed = new Set(units).size > 1;
     const totalEl = $('qtyTotal');
     const subEl = $('qtySubtotal');
@@ -402,23 +411,9 @@ export function initDesignStudio() {
     }
     if (subEl) subEl.textContent = subtotal > 0 ? money(subtotal) : '—';
     if (priceNote) {
-      if (tee) {
-        const tier = teeTier(Math.max(1, total));
-        const positions = designedKeys().length;
-        const big = adultSizes().some((size) => (sizeQty.get(size) ?? 0) > 0 && isBigTeeSize(size));
-        const extras = [
-          `${tier.label} shirts are ${money(tier.cents)} each for one print position.`,
-          big ? '3XL and larger include an extra $3 on those shirts.' : '3XL and larger add $3 each.',
-          positions >= 2
-            ? 'A second print position adds $7 to each shirt. That fee is included.'
-            : 'A second print position adds $7 to each shirt.',
-        ];
-        priceNote.hidden = false;
-        priceNote.textContent = extras.join(' ');
-      } else {
-        priceNote.hidden = true;
-        priceNote.textContent = '';
-      }
+      const explanation = studioPriceExplanation(product.shape, total, designedKeys().length);
+      priceNote.hidden = !explanation;
+      priceNote.textContent = explanation;
     }
     if (note) {
       note.textContent =
@@ -445,7 +440,7 @@ export function initDesignStudio() {
     const heading = $('sizeQtyHeading');
     if (!grid) return;
     const sizes = adultSizes();
-    grid.classList.toggle('is-wide', isStudioTee(product));
+    grid.classList.toggle('is-wide', isStudioTiered(product));
     if (heading) heading.textContent = sizes.length === 1 && sizes[0] === 'OS' ? 'Quantity' : 'Adult sizes';
     grid.innerHTML = sizes
       .map((size) => {
@@ -974,7 +969,7 @@ export function initDesignStudio() {
       setStatus('Choose a quantity for at least one size.');
       return;
     }
-    if (!isStudioTee(product) && total > 20) {
+    if (!isStudioTiered(product) && total > 20) {
       setStatus('Studio orders for this product are limited to 20 pieces. Use a quote for larger runs.');
       return;
     }
@@ -1077,7 +1072,7 @@ export function initDesignStudio() {
       for (const [size, quantity] of Object.entries(sizes)) {
         if (quantity > 0) {
           addToCart(data.variantId, quantity, data.designId, size, {
-            studioPrice: isStudioTee(product) ? 'tee' : undefined,
+            studioPrice: product.shape === 'hoodie' ? 'hoodie' : isStudioTee(product) ? 'tee' : undefined,
             printPositions,
             positions: positionLabel,
           });

@@ -1,5 +1,8 @@
 import seed from '../data/catalog.seed.json';
 import { formatUsd, vendorCutCents } from './pricing';
+import type { Garment } from './print-pricing';
+
+// Blank brand and colors are stand-ins. The owner has not named the blank supplier.
 
 export type Lane = 'local' | 'broker';
 
@@ -31,6 +34,8 @@ export type CatalogProduct = {
   vendor: Vendor;
   vendorCutBps: number;
   blankCostCents: number;
+  /** Set for unprinted blanks sold from the shop. */
+  garment?: Garment;
   imageUrl?: string | null;
   hoverImageUrl?: string | null;
   galleryUrls?: string[];
@@ -59,6 +64,7 @@ function mapSeed(): { vendors: Vendor[]; products: CatalogProduct[] } {
       vendor,
       vendorCutBps: p.vendorCutBps,
       blankCostCents: p.blankCostCents,
+      garment: (p as { garment?: Garment }).garment,
       imageUrl: p.imageUrl,
       hoverImageUrl: (p as { hoverImageUrl?: string | null }).hoverImageUrl ?? null,
       galleryUrls:

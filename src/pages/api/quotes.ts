@@ -1,7 +1,9 @@
 import type { APIRoute } from 'astro';
 import { getDb, insertAuditEvent, newId } from '../../lib/db';
 import { sendOwnerEmail, type EmailAttachment } from '../../lib/email';
-import { quotePublicToken } from '../../lib/quotes';
+import { formatUsd } from '../../lib/pricing';
+import { parseCalculatorFields, priceQuote } from '../../lib/print-pricing';
+import { quotePublicToken, replaceQuoteLines } from '../../lib/quotes';
 import { allowAction, clientAddress } from '../../lib/rate-limit';
 import { turnstileError } from '../../lib/turnstile';
 import { uploadRejection } from '../../lib/uploads';
@@ -15,6 +17,7 @@ const DESIGN_TYPES = [
   'Bags',
   'Something Else',
   'T-Shirts',
+  'Sweaters',
   'Hoodies',
   'Polo Shirts',
   'Other',
@@ -74,6 +77,191 @@ function text(form: FormData, key: string, max = 500): string {
   return String(form.get(key) ?? '').trim().slice(0, max);
 }
 
+const GARMENT_LABEL: Record<string, string> = {
+  tee: 'T-Shirts',
+  sweater: 'Sweaters',
+  hoodie: 'Hoodies',
+};
+
+async function handleCalculatorQuote(opts: {
+  request: Request;
+  url: URL;
+  form: FormData;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+  service: string;
+  notes: string;
+}): Promise<Response> {
+  const parsed = parseCalculatorFields({
+    garment: text(opts.form, 'garment', 20),
+    color: text(opts.form, 'garment_color', 40),
+    sizesJson: text(opts.form, 'sizes_json', 4000),
+    method: text(opts.form, 'print_method', 20),
+    positions: text(opts.form, 'positions', 20),
+    placement: text(opts.form, 'placement', 20),
+    colorsPerPosition: text(opts.form, 'colors_per_position', 80),
+    artFee: text(opts.form, 'art_fee', 8),
+    customerSupplied: text(opts.form, 'customer_supplied', 8),
+    turnaround: text(opts.form, 'turnaround', 20),
+    fulfillment: text(opts.form, 'fulfillment', 20),
+  });
+  if (!parsed.input) return json({ error: parsed.error || 'Check the quote details.' }, 400);
+
+  const priced = priceQuote({ ...parsed.input, waiveScreenSetup: false });
+  if (!priced.needsCustomQuote && !priced.ok) {
+    return json({ error: priced.errors[0] || 'This order cannot be priced yet.', errors: priced.errors }, 400);
+  }
+
+  const files = opts.form
+    .getAll('design_files')
+    .filter((entry): entry is File => entry instanceof File && entry.size > 0)
+    .slice(0, MAX_FILES);
+  for (const file of files) {
+    const rejection = await uploadRejection(file);
+    if (rejection) return json({ error: rejection }, 400);
+  }
+  const human = await turnstileError(opts.request, text(opts.form, 'cf-turnstile-response', 2048));
+  if (human) return json({ error: human }, human.includes('not configured') ? 503 : 400);
+
+  const db = await getDb();
+  if (!db) return json({ error: 'Quotes need the site database. Call us and we will take the request.' }, 503);
+
+  const id = newId('quo');
+  const token = quotePublicToken();
+  const { attachments, attachedNames, skippedNames } = await filesToAttachments(files);
+  const designTypes = [GARMENT_LABEL[parsed.input.garment] ?? 'T-Shirts'];
+  const material = text(opts.form, 'blank_material', 200);
+  const payload = {
+    service: opts.service,
+    designTypes,
+    pieces: priced.pieceCount,
+    colors: parsed.color || undefined,
+    providingBlanks: Boolean(parsed.input.customerSupplied),
+    material: material || undefined,
+    notes: opts.notes,
+    calculatorInput: parsed.input,
+    pricing: {
+      needsCustomQuote: priced.needsCustomQuote,
+      shippingLabel: priced.shippingLabel,
+      turnaround: priced.turnaroundLabel,
+      warnings: priced.warnings,
+      errors: priced.errors,
+      subtotalCents: priced.subtotalCents,
+      totalCents: priced.totalCents,
+      depositCents: priced.depositCents,
+      balanceCents: priced.balanceCents,
+      lines: priced.lines,
+    },
+    files: files.map((file) => ({
+      name: file.name.slice(0, 180),
+      size: file.size,
+      type: file.type,
+      emailed: attachedNames.includes(file.name.slice(0, 180)),
+    })),
+    filesEmailed: attachedNames,
+    filesSkippedForSize: skippedNames,
+  };
+
+  const manual = priced.needsCustomQuote;
+  const totalCents = manual ? 0 : priced.totalCents;
+  const depositCents = manual ? 0 : priced.depositCents;
+  try {
+    await db
+      .prepare(
+        `INSERT INTO quotes (
+          id, email, name, phone, status, payload_json, public_token, total_cents, deposit_cents, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+      )
+      .bind(
+        id,
+        opts.email,
+        `${opts.firstName} ${opts.lastName}`,
+        opts.phone,
+        manual ? 'open' : 'quoted',
+        JSON.stringify(payload),
+        token,
+        totalCents,
+        depositCents,
+      )
+      .run();
+    if (!manual) {
+      await replaceQuoteLines(
+        db,
+        id,
+        priced.lines.map((entry) => ({
+          label: entry.label,
+          quantity: entry.quantity,
+          unitCents: entry.unitCents,
+        })),
+      );
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '';
+    if (message.includes('no such column') || message.includes('no such table')) {
+      return json({ error: 'Quote storage is not ready yet. Call us and we will take the request.' }, 503);
+    }
+    throw err;
+  }
+
+  await insertAuditEvent(db, 'quote', id, manual ? 'quote_needs_pricing' : 'quote_priced', {
+    email: opts.email,
+    totalCents,
+    depositCents,
+    needsCustomQuote: manual,
+  });
+
+  const page = new URL(`/quotes/${token}/`, opts.url.origin).toString();
+  const moneyLines = manual
+    ? ['Needs custom pricing. No total was saved.']
+    : [
+        ...priced.lines.map(
+          (entry) => `${entry.label} × ${entry.quantity} = ${formatUsd(entry.totalCents)}`,
+        ),
+        `Subtotal: ${formatUsd(priced.subtotalCents)}`,
+        `Total: ${formatUsd(priced.totalCents)}`,
+        `Due now: ${formatUsd(priced.depositCents)}`,
+        priced.balanceCents > 0 ? `Balance: ${formatUsd(priced.balanceCents)}` : '',
+        `Turnaround: ${priced.turnaroundLabel}`,
+        priced.shippingLabel,
+      ];
+
+  const emailed = await sendOwnerEmail({
+    subject: manual
+      ? `Custom quote needed — ${opts.firstName} ${opts.lastName}`
+      : `Priced quote — ${opts.firstName} ${opts.lastName}`,
+    text: [
+      `${opts.firstName} ${opts.lastName}`,
+      opts.email,
+      opts.phone,
+      `Making: ${designTypes.join(', ')}`,
+      parsed.color ? `Color: ${parsed.color}` : '',
+      `Method: ${parsed.input.method.toUpperCase()}`,
+      `Pieces: ${priced.pieceCount}`,
+      opts.notes ? `Notes: ${opts.notes}` : '',
+      '',
+      ...moneyLines.filter(Boolean),
+      '',
+      `Customer page: ${page}`,
+      `Admin: ${opts.url.origin}/admin/`,
+    ]
+      .filter((line) => line !== '')
+      .join('\n'),
+    attachments,
+  });
+
+  return json({
+    ok: true,
+    emailed,
+    token,
+    payable: !manual && priced.payable,
+    needsCustomQuote: manual,
+    filesAttached: attachedNames.length,
+    filesSkipped: skippedNames.length,
+  });
+}
+
 export const POST: APIRoute = async ({ request, url }) => {
   let form: FormData;
   try {
@@ -108,6 +296,9 @@ export const POST: APIRoute = async ({ request, url }) => {
 
   if (!firstName || !lastName || !phone) return json({ error: 'Name and phone are required.' }, 400);
   if (!email.includes('@') || !email.includes('.')) return json({ error: 'Enter a valid email address.' }, 400);
+  if (text(form, 'quote_mode', 20) === 'calculator') {
+    return handleCalculatorQuote({ request, url, form, firstName, lastName, phone, email, service, notes });
+  }
   if (!designTypes.length) return json({ error: 'Choose at least one design type.' }, 400);
   if (designTypes.includes('Other') && !projectDescription) {
     return json({ error: 'Please describe your project.' }, 400);

@@ -1,11 +1,18 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { claimText } from '../../lib/claims';
-import { getStudioConfig, studioUnitPriceCents } from '../../lib/design-studio';
+import { getStudioConfig, isStudioTiered, studioPieceCents, studioUnitPriceCents } from '../../lib/design-studio';
 
 const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
 const studio = getStudioConfig();
-const priceMap = Object.fromEntries(studio.products.map((p) => [p.id, studioUnitPriceCents(p.id)]));
+const priceMap = Object.fromEntries(
+  studio.products.map((product) => [
+    product.id,
+    isStudioTiered(product)
+      ? (studioPieceCents(product, { totalPieces: 1, size: 'M', printPositions: 1 }) ?? 0)
+      : studioUnitPriceCents(product.id),
+  ]),
+);
 ---
 
 <Layout

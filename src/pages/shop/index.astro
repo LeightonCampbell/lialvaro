@@ -8,6 +8,7 @@ import { listProducts, productCardPrice } from '../../lib/catalog';
 const sameDay = claimText('same-day-printing');
 const category = Astro.url.searchParams.get('category') ?? 'all';
 const products = listProducts(category === 'all' ? undefined : category);
+const badgeFor = (value: string) => (value === 'blanks' ? 'Blanks' : value);
 ---
 
 <Layout
@@ -31,6 +32,7 @@ const products = listProducts(category === 'all' ? undefined : category);
       <a class:list={['chip', category === 'headwear' && 'is-active']} href="/shop/?category=headwear"
         >Headwear &amp; accessories</a
       >
+      <a class:list={['chip', category === 'blanks' && 'is-active']} href="/shop/?category=blanks">Blanks</a>
     </div>
 
     <div class="grid">
@@ -43,7 +45,7 @@ const products = listProducts(category === 'all' ? undefined : category);
               price={productCardPrice(product)}
               image={product.imageUrl ?? undefined}
               hoverImage={product.hoverImageUrl ?? undefined}
-              badge={product.category}
+              badge={badgeFor(product.category)}
             />
           ))
         ) : (

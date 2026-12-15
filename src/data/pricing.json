@@ -13,9 +13,9 @@
     "notes": "blankCostCents on variants is owner cost for the garment blank (internal margin calc)."
   },
   "shipping": {
-    "mode": "flat_estimate",
+    "mode": "calculated_at_fulfillment",
     "fallback_flat_cents": 599,
-    "notes": "Checkout collects address via Stripe; flat estimate until live shipping rules are set."
+    "notes": "Do not charge fallback_flat_cents. Quotes and checkout show shipping at fulfillment, or free local pickup. The 599 figure is unused."
   },
   "tax": {
     "stripe_automatic_tax": true,

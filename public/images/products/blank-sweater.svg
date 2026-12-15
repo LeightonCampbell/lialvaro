@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="Crewneck sweatshirt">
+  <rect width="800" height="800" fill="#f4f1ea"/>
+  <path fill="#1b2233" d="M250 210c40-70 260-70 300 0l70-20c-20 80-10 120-40 150l-40-20v290H260V320l-40 20c-30-30-20-70-40-150z"/>
+  <path fill="#f4f1ea" d="M340 214c20 36 100 36 120 0 8 28-10 48-60 48s-68-20-60-48z"/>
+  <text x="400" y="720" text-anchor="middle" font-family="Poppins, sans-serif" font-size="28" fill="#6e6e73">Crewneck · brand to be confirmed</text>
+</svg>

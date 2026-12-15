@@ -3,8 +3,8 @@ export type CartLine = {
   quantity: number;
   designId?: string;
   size?: string;
-  /** Set for Design Studio tees so the cart can reprice quantity breaks. */
-  studioPrice?: 'tee';
+  /** Set for Design Studio tees and hoodies so the cart can reprice quantity breaks. */
+  studioPrice?: 'tee' | 'hoodie';
   printPositions?: number;
   positions?: string;
   /** Client store slug. Markup is recomputed on the server from the store record. */
@@ -15,7 +15,7 @@ const SHOP_QTY_MAX = 20;
 const TEE_QTY_MAX = 999;
 
 function qtyCap(line: { studioPrice?: string }): number {
-  return line.studioPrice === 'tee' ? TEE_QTY_MAX : SHOP_QTY_MAX;
+  return line.studioPrice === 'tee' || line.studioPrice === 'hoodie' ? TEE_QTY_MAX : SHOP_QTY_MAX;
 }
 
 const KEY = 'lialvaro_cart_v1';

@@ -33,6 +33,26 @@ export type QuotePayload = {
   files?: { name?: string; size?: number; type?: string; emailed?: boolean }[];
   filesEmailed?: string[];
   filesSkippedForSize?: string[];
+  calculatorInput?: {
+    garment?: string;
+    method?: string;
+    positions?: number;
+    placement?: string;
+    turnaround?: string;
+    fulfillment?: string;
+    artFee?: boolean;
+    customerSupplied?: boolean;
+  };
+  adminWaiveScreenSetup?: boolean;
+  pricing?: {
+    needsCustomQuote?: boolean;
+    shippingLabel?: string;
+    turnaround?: string;
+    warnings?: string[];
+    totalCents?: number;
+    depositCents?: number;
+    balanceCents?: number;
+  };
 };
 
 export type QuotePaymentInfo = {

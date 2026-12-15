@@ -3,10 +3,10 @@ import { getDb, newId } from '../../lib/db';
 import {
   designedSideKeys,
   getStudioProduct,
-  isStudioTee,
+  isStudioTiered,
+  studioPieceCents,
   studioUnitPriceCents,
   teeQtyMax,
-  teeUnitCents,
   validateStudioExport,
 } from '../../lib/design-studio';
 
@@ -54,7 +54,8 @@ export const POST: APIRoute = async ({ request }) => {
 
   const product = getStudioProduct(productId)!;
   const catalogCents = studioUnitPriceCents(productId);
-  if (!catalogCents) return json({ error: 'Studio product is missing retail pricing.' }, 500);
+  const tiered = isStudioTiered(product);
+  if (!tiered && !catalogCents) return json({ error: 'Studio product is missing retail pricing.' }, 500);
 
   const sides = body.sides && typeof body.sides === 'object' ? body.sides : {};
   const positionKeys = designedSideKeys(sides);
@@ -67,12 +68,16 @@ export const POST: APIRoute = async ({ request }) => {
   const pricesBySize: Record<string, number> = {};
   for (const [sizeName, qty] of Object.entries(sizes)) {
     if ((Number(qty) || 0) < 1) continue;
-    pricesBySize[sizeName] = isStudioTee(product)
-      ? teeUnitCents({ totalPieces, size: sizeName, printPositions })
+    const priced = tiered
+      ? studioPieceCents(product, { totalPieces, size: sizeName, printPositions })
       : catalogCents;
+    if (priced == null) {
+      return json({ error: 'This design needs a custom quote.' }, 400);
+    }
+    pricesBySize[sizeName] = priced;
   }
-  const unitPriceCents = isStudioTee(product)
-    ? teeUnitCents({ totalPieces: Math.max(1, totalPieces), size: '', printPositions })
+  const unitPriceCents = tiered
+    ? (studioPieceCents(product, { totalPieces: Math.max(1, totalPieces), size: 'M', printPositions }) ?? 0)
     : catalogCents;
 
   const designId = newId('dsn');

@@ -6,7 +6,7 @@ import Accordion from '../components/ds/Accordion.astro';
 import { brand, claimText } from '../lib/claims';
 import { listProducts, productCardPrice } from '../lib/catalog';
 
-const featured = listProducts().slice(0, 5);
+const featured = listProducts().filter((product) => product.category !== 'blanks').slice(0, 5);
 
 const sameDay = claimText('same-day-printing');
 const methods = claimText('methods-screen-dtg-dtf-embroidery');
@@ -19,7 +19,7 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
 const trustItems = (
   [
     turnaround ? { label: 'Rapid turnaround', icon: 'clock' } : null,
-    noMinimums ? { label: 'No minimums', icon: 'stack' } : null,
+    noMinimums ? { label: 'DTG & DTF from 1', icon: 'stack' } : null,
     { label: 'Easy Design Studio', icon: 'design' },
     freeQuote ? { label: 'Free quote', icon: 'quote' } : null,
     sameDay ? { label: 'Same-day in LA', icon: 'bolt' } : null,
@@ -75,7 +75,7 @@ const whyUs = (
       : null,
     noMinimums
       ? {
-          title: 'No minimum order',
+          title: 'Order quantity',
           body: noMinimums,
         }
       : null,
