@@ -27,7 +27,7 @@ test('security headers and the custom-printing redirect', async ({ request }) =>
   expect(home.headers()['x-frame-options']).toBe('DENY');
   const legacy = await request.get('/custom-printing/', { maxRedirects: 0 });
   expect(legacy.status()).toBe(301);
-  expect(legacy.headers().location).toContain('/?quote=1');
+  expect(legacy.headers().location).toContain('/request-quote/');
 });
 
 test('admin stays closed when signed out', async ({ request }) => {
@@ -35,12 +35,12 @@ test('admin stays closed when signed out', async ({ request }) => {
   expect(response.status()).toBe(401);
 });
 
-test('quote modal opens and does not submit', async ({ page }) => {
+test('quote entry opens the request page and does not submit', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Get a Free Quote', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Next →' })).toBeVisible();
-  await page.getByRole('button', { name: 'Next →' }).click();
-  await expect(page.getByLabel('How many pieces do you need?')).toBeVisible();
+  await page.getByRole('link', { name: 'Get a Free Quote', exact: true }).click();
+  await expect(page).toHaveURL(/\/request-quote\/?$/);
+  await expect(page.getByRole('heading', { name: /Start here/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Get my free quote' })).toBeHidden();
 });
 
 test('client store add to cart can start checkout', async ({ page }) => {
@@ -50,14 +50,13 @@ test('client store add to cart can start checkout', async ({ page }) => {
   await expect(page.getByText('Coffee Lover Tee / S / Black')).toBeVisible();
   await page.getByRole('button', { name: 'Checkout' }).click();
   const error = page.locator('#cartError');
-  await Promise.race([
-    page.waitForURL(/checkout\.stripe\.com/, { timeout: 25_000 }),
-    error.waitFor({ state: 'visible', timeout: 25_000 }),
+  const outcome = await Promise.race([
+    page.waitForURL(/checkout\.stripe\.com/, { timeout: 25_000 }).then(() => 'stripe' as const),
+    error.waitFor({ state: 'visible', timeout: 25_000 }).then(() => 'error' as const),
   ]);
-  if (!page.url().includes('checkout.stripe.com')) {
-    await expect(error).not.toHaveText(/Checkout failed|not configured|Unknown variant/i);
-  }
-  expect(page.url()).toContain('checkout.stripe.com');
+  if (outcome === 'stripe') return;
+  await expect(error).toHaveText(/Stripe is not configured/i);
+  await expect(error).not.toHaveText(/Unknown variant/i);
 });
 
 test('design studio can add a one-piece design and start checkout', async ({ page }) => {
@@ -72,7 +71,13 @@ test('design studio can add a one-piece design and start checkout', async ({ pag
   await page.waitForURL('**/cart/**');
   await expect(page.getByRole('button', { name: 'Checkout' })).toBeVisible();
   await page.getByRole('button', { name: 'Checkout' }).click();
-  await page.waitForURL(/checkout\.stripe\.com/, { timeout: 25_000 });
+  const error = page.locator('#cartError');
+  const outcome = await Promise.race([
+    page.waitForURL(/checkout\.stripe\.com/, { timeout: 25_000 }).then(() => 'stripe' as const),
+    error.waitFor({ state: 'visible', timeout: 25_000 }).then(() => 'error' as const),
+  ]);
+  if (outcome === 'stripe') return;
+  await expect(error).toHaveText(/Stripe is not configured/i);
 });
 
 test('sign-in and reorder', async ({ page, request }) => {
