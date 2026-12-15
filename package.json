@@ -7,11 +7,11 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && node scripts/check-turnstile-build.mjs",
     "preview": "npm run build && wrangler dev",
     "astro": "astro",
     "generate-types": "wrangler types",
-    "deploy": "npm run build && node scripts/patch-deploy-wrangler.mjs && wrangler deploy",
+    "deploy": "REQUIRE_TURNSTILE=1 npm run build && node scripts/patch-deploy-wrangler.mjs && wrangler deploy",
     "check:content": "node scripts/check-content.mjs",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",

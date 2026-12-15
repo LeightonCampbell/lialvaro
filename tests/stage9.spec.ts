@@ -80,6 +80,23 @@ test('design studio can add a one-piece design and start checkout', async ({ pag
   await expect(error).toHaveText(/Stripe is not configured/i);
 });
 
+test('request quote form does not show a price', async ({ page }) => {
+  await page.goto('/request-quote/');
+  await page.getByText('T-Shirts', { exact: true }).click();
+  await page.locator('[data-size-qty="M"]').fill('10');
+  await page.getByText('Pickup (free)', { exact: true }).click();
+  const html = await page.content();
+  expect(html).not.toMatch(/\$\d/);
+  await expect(page.getByText(/we'll email your itemized quote/i)).toBeVisible();
+  await page.goto('/request-quote/thanks/?email=buyer@example.com');
+  const thanks = await page.locator('main').innerText();
+  expect(thanks).toMatch(/emailed/i);
+  expect(thanks).toMatch(/spam/i);
+  expect(thanks).toMatch(/\(310\) 904-2655/);
+  expect(thanks).not.toMatch(/\$\d/);
+  await expect(page.getByText('buyer@example.com')).toBeVisible();
+});
+
 test('sign-in and reorder', async ({ page, request }) => {
   const unsigned = await request.get('/api/account/reorder?orderId=ord_missing');
   expect(unsigned.status()).toBe(401);

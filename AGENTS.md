@@ -29,6 +29,10 @@ This is a single Astro site (`lialvaro-redesign`). Day-to-day development is **l
 - Production-style local build: `npm run build` writes `./dist/`.
 - Do **not** use `npm run preview`, `npm run deploy`, or `wrangler` unless the task is specifically about the Cloudflare Workers adapter. Preview/deploy go through Wrangler; that is not the local workflow.
 
-Quote and design forms POST to Formspree (`https://formspree.io/f/xnjoaoyw`). Submitting them from a cloud/agent session sends a real lead. For UI checks, complete the form locally and intercept the request instead of submitting to production Formspree.
+Quote requests POST to `/api/quotes` (not Formspree). A configured `RESEND_API_KEY` sends a real email. For UI checks, complete the form locally and intercept the request instead of sending mail.
+
+### Turnstile and production builds
+
+`/request-quote/` and `/contact/` prerender `TURNSTILE_SITE_KEY` into the HTML. A production build without that key drops the widget. `/account/` reads the same key at request time on the Worker. CI runs `npm run build` with no key. A deploy that must keep Turnstile should build with `REQUIRE_TURNSTILE=1` so `scripts/check-turnstile-build.mjs` fails if the widget is missing. See `README.md`.
 
 Standard scripts and project layout are in `README.md` and `package.json`.
