@@ -4,7 +4,8 @@ import { formatUsd, vendorCutCents } from './pricing';
 import { blankUnitCents, type Garment } from './print-pricing';
 
 // Unprinted blanks come from src/data/blanks.json (brand, style, colors) and are priced
-// from src/data/print-pricing.ts. Brand and colors are stand-ins until a supplier is named.
+// from src/data/print-pricing.ts. Products with a brand and style (Gildan 18000 and 5400) use real
+// supplier colors and sizes; the rest still use stand-in colors until a supplier is named.
 
 export type Lane = 'local' | 'broker';
 
@@ -42,6 +43,8 @@ export type CatalogProduct = {
   brand?: string | null;
   /** Blank supplier style number, for example 5000. Null until a supplier is named. */
   style?: string | null;
+  /** Color shown in the product photo. Other colors share that photo until more images are added. */
+  photoColor?: string | null;
   imageUrl?: string | null;
   hoverImageUrl?: string | null;
   galleryUrls?: string[];
@@ -105,20 +108,29 @@ type BlankProduct = {
   imageUrl: string;
   brand: string | null;
   style: string | null;
+  /** Sizes for this style. Omit to use the shared list in blanks.json. */
+  sizes?: string[];
+  /** Color the product photo shows. */
+  photoColor?: string | null;
   colors: BlankColor[];
 };
+
+/** Lowercase, spaces to underscores, so ids stay URL and HTML safe ("Sport Grey" -> "sport_grey"). */
+export function blankColorSlug(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
 
 function mapBlanks(vendors: Map<string, Vendor>): CatalogProduct[] {
   const vendor = vendors.get(blanksData.vendorId);
   if (!vendor) throw new Error(`Seed catalog missing vendor ${blanksData.vendorId} for blanks`);
   return (blanksData.products as BlankProduct[]).map((p) => {
     const variants: CatalogVariant[] = [];
-    for (const size of blanksData.sizes) {
+    for (const size of p.sizes ?? blanksData.sizes) {
       for (const color of p.colors) {
         // Stand-in blank cost equals the retail price until supplier costs are entered.
         const cents = blankUnitCents(p.garment, size);
         variants.push({
-          id: `var_${p.idKey}_${size.toLowerCase()}_${color.name.toLowerCase()}`,
+          id: `var_${p.idKey}_${size.toLowerCase()}_${blankColorSlug(color.name)}`,
           sku: `BLK-${p.skuCode}-${size}-${color.code}`,
           name: `${p.name} / ${size} / ${color.name}`,
           size,
@@ -142,6 +154,7 @@ function mapBlanks(vendors: Map<string, Vendor>): CatalogProduct[] {
       garment: p.garment,
       brand: p.brand,
       style: p.style,
+      photoColor: p.photoColor ?? null,
       imageUrl: p.imageUrl,
       hoverImageUrl: null,
       galleryUrls: [p.imageUrl],

@@ -82,8 +82,8 @@ function text(form: FormData, key: string, max = 500): string {
 
 const GARMENT_LABEL: Record<string, string> = {
   tee: 'T-Shirts',
-  longsleeve: 'Long Sleeves',
-  sweater: 'Sweaters',
+  longsleeve: 'Long Sleeves (Gildan 5400)',
+  sweater: 'Sweaters (Gildan 18000 crewneck)',
   hoodie: 'Hoodies',
 };
 
