@@ -86,7 +86,7 @@ export type CalculatorFields = {
 const METHOD_LABEL: Record<Method, string> = {
   dtf: 'DTF',
   dtg: 'DTG',
-  screen: 'Screen print',
+  screen: 'Silkscreen',
 };
 
 const GARMENT_LABEL: Record<Garment, string> = {
@@ -320,7 +320,7 @@ export function priceQuote(input: QuoteInput): PriceResult {
   if (method === 'screen' && pieces < PRINT_PRICING.screenMinimumPieces) {
     return {
       ...base,
-      errors: [`Screen printing starts at ${PRINT_PRICING.screenMinimumPieces} pieces.`],
+      errors: [`Silkscreen printing starts at ${PRINT_PRICING.screenMinimumPieces} pieces.`],
     };
   }
 
@@ -333,7 +333,7 @@ export function priceQuote(input: QuoteInput): PriceResult {
   );
   if (method === 'screen') {
     if (colors.some((count) => !Number.isInteger(count) || count < 1)) {
-      return { ...base, errors: ['Enter the number of ink colors for each screen position.'] };
+      return { ...base, errors: ['Enter the number of colors for silkscreen printing.'] };
     }
     if (colors.some((count) => count > PRINT_PRICING.maxColorsPerPosition)) {
       return { ...base, errors: ['That color count needs a custom quote.'] };
@@ -404,12 +404,12 @@ export function priceQuote(input: QuoteInput): PriceResult {
       lines.push(
         line(
           'screen_credit',
-          'Repeat-order screen credit',
+          'Repeat-order silkscreen credit',
           colorCount,
           -PRINT_PRICING.screenRepeatCreditCentsPerColor,
         ),
       );
-      warnings.push('Repeat-order screen credit applied.');
+      warnings.push('Repeat-order silkscreen credit applied.');
     }
   }
 
@@ -459,7 +459,7 @@ export function parseCalculatorFields(fields: CalculatorFields): {
   const garment = (fields.garment ?? '').trim().toLowerCase();
   const method = (fields.method ?? '').trim().toLowerCase();
   if (!GARMENTS.has(garment)) return { error: 'Choose a tee, long sleeve, sweater, or hoodie.' };
-  if (!METHODS.has(method)) return { error: 'Choose DTF, DTG, or screen print.' };
+  if (!METHODS.has(method)) return { error: 'Choose DTF, DTG, or silkscreen.' };
 
   let parsed: unknown;
   try {
