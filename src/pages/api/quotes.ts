@@ -80,6 +80,8 @@ function text(form: FormData, key: string, max = 500): string {
   return String(form.get(key) ?? '').trim().slice(0, max);
 }
 
+const METHOD_NAME: Record<string, string> = { dtf: 'DTF', dtg: 'DTG', screen: 'Silkscreen' };
+
 const GARMENT_LABEL: Record<string, string> = {
   tee: 'T-Shirts',
   longsleeve: 'Long Sleeves (Gildan 5400)',
@@ -103,8 +105,10 @@ async function handleCalculatorQuote(opts: {
     color: text(opts.form, 'garment_color', 40),
     sizesJson: text(opts.form, 'sizes_json', 4000),
     method: text(opts.form, 'print_method', 20),
-    positions: text(opts.form, 'positions', 20),
-    placement: text(opts.form, 'placement', 20),
+    // The quote form no longer asks for print positions (discussed by email or phone).
+    // Every public request is priced as one front print; posted positions are ignored.
+    positions: '1',
+    placement: 'standard',
     colorsPerPosition: text(opts.form, 'colors_per_position', 80),
     artFee: text(opts.form, 'art_fee', 8),
     customerSupplied: text(opts.form, 'customer_supplied', 8),
@@ -220,9 +224,9 @@ async function handleCalculatorQuote(opts: {
   const summary = [
     `Making: ${designTypes.join(', ')}`,
     parsed.color ? `Color: ${parsed.color}` : '',
-    `Method: ${parsed.input.method.toUpperCase()}`,
+    `Method: ${METHOD_NAME[parsed.input.method] ?? parsed.input.method.toUpperCase()}`,
     `Pieces: ${String(priced.pieceCount || 'as described')}`,
-    parsed.input.positions ? `Positions: ${parsed.input.placement === 'specialty' ? 'specialty' : parsed.input.positions}` : '',
+    'Positions: to be confirmed by email or phone',
     parsed.input.artFee ? 'Design help: yes' : '',
     parsed.input.customerSupplied ? 'Customer is supplying the garments' : '',
     priced.turnaroundLabel ? `Turnaround: ${priced.turnaroundLabel}` : '',

@@ -17,7 +17,7 @@
     },
     {
       "id": "no-minimums",
-      "text": "No minimum on DTG, DTF, or blank garments. Screen printing starts at 24 pieces.",
+      "text": "No minimum on DTG, DTF, or blank garments. Silkscreen printing starts at 24 pieces.",
       "confirmed": true,
       "notes": "Owner price list 2026-12-15. DTG, DTF, and blanks have no minimum. Screen printing rejects orders under 24 pieces.",
       "surfaces": ["home", "shop", "design", "quote-modal", "faq"]

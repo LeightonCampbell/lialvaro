@@ -4,8 +4,9 @@ import { claimText } from '../../lib/claims';
 import { readSecret } from '../../lib/env';
 
 const turnstileSiteKey = (await readSecret('TURNSTILE_SITE_KEY')) ?? '';
-const replyClaim = claimText('quote-response-1-business-hour') ?? 'We typically respond to quote requests within one business hour.';
-const formFootnote = 'We usually respond to quote requests within one business hour.';
+// The owner set the quote reply promise to 20 minutes on 2026-12-15.
+const replyClaim = 'We typically respond to quote requests within 20 minutes.';
+const formFootnote = 'We usually respond to quote requests within 20 minutes.';
 const noMinimums = claimText('no-minimums');
 const phone = '(310) 904-2655';
 
@@ -35,7 +36,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
 
 <Layout
   title="Request a Quote"
-  description="Get a free custom apparel quote from LiAlvaro. Tell us what you need — we typically reply within one business hour."
+  description="Get a free custom quote from LiAlvaro. Tell us what you need — we typically reply within 20 minutes."
 >
   <div class="rq">
     <div class="rq__shell">
@@ -121,32 +122,18 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
                 <div class="rq-chips" role="radiogroup" aria-label="Print method">
                   <label class="rq-chip"><input type="radio" name="print_method" value="dtf" /><span>DTF</span></label>
                   <label class="rq-chip"><input type="radio" name="print_method" value="dtg" checked /><span>DTG</span></label>
-                  <label class="rq-chip"><input type="radio" name="print_method" value="screen" /><span>Screen</span></label>
+                  <label class="rq-chip"><input type="radio" name="print_method" value="screen" /><span>Silkscreen</span></label>
                 </div>
-              </fieldset>
-
-              <fieldset class="rq-fieldset">
-                <legend>Print positions*</legend>
-                <div class="rq-chips" role="radiogroup" aria-label="Print positions">
-                  <label class="rq-chip"><input type="radio" name="positions" value="1" checked /><span>1 position</span></label>
-                  <label class="rq-chip"><input type="radio" name="positions" value="2" /><span>2 positions</span></label>
-                  <label class="rq-chip"><input type="radio" name="positions" value="specialty" /><span>Specialty</span></label>
-                </div>
-                <p class="rq-hint">Specialty means sleeves, a third location, oversized art, or a size we don’t list. We’ll follow up by email.</p>
               </fieldset>
 
               <div data-screen-colors hidden>
                 <div class="rq-row">
                   <div class="rq-field">
-                    <label for="rq-colors-1">Colors, position 1*</label>
+                    <label for="rq-colors-1">Number of colors*</label>
                     <input id="rq-colors-1" data-color-slot="0" type="number" min="1" step="1" inputmode="numeric" value="1" />
                   </div>
-                  <div class="rq-field" data-second-color hidden>
-                    <label for="rq-colors-2">Colors, position 2*</label>
-                    <input id="rq-colors-2" data-color-slot="1" type="number" min="1" step="1" inputmode="numeric" value="1" />
-                  </div>
                 </div>
-                <p class="rq-hint">Screen printing starts at 24 pieces.</p>
+                <p class="rq-hint">Silkscreen printing starts at 24 pieces.</p>
               </div>
 
               <label class="rq-check">
@@ -295,9 +282,9 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
       </section>
 
       <aside class="rq-copy" aria-labelledby="rq-copy-title">
-        <h2 id="rq-copy-title">Get your custom apparel quote fast</h2>
+        <h2 id="rq-copy-title">Get your custom quote fast</h2>
         <p class="rq-copy__lede">
-          Tees, long sleeves, sweaters, and hoodies are quoted by email after you submit. Hats, polos, bags, and other projects stay a custom quote.
+          Fill in your printing needs, and we’ll send a custom, no-obligation quote.
         </p>
         <ul class="rq-proof">
           <li>Free, no obligation quote.</li>
@@ -305,24 +292,24 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
         </ul>
 
         <div class="rq-next">
-          <p class="rq-next__label">What happens next</p>
+          <p class="rq-next__label">What's Next?</p>
           <ol>
             <li>
               <div class="rq-next__body">
-                <strong>Send your details</strong>
-                <span>Tell us what you want to make.</span>
+                <strong>Submit your details</strong>
+                <span>Tell us about what you want to make.</span>
               </div>
             </li>
             <li>
               <div class="rq-next__body">
-                <strong>A real person replies</strong>
-                <span>Usually within one business hour.</span>
+                <strong>Someone replies with your quote</strong>
+                <span>Usually within 20 minutes.</span>
               </div>
             </li>
             <li>
               <div class="rq-next__body">
                 <strong>Approve before you pay</strong>
-                <span>Review the quote and proof before production starts.</span>
+                <span>Review the quote before production starts.</span>
               </div>
             </li>
           </ol>
