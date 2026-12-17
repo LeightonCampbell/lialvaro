@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getDb, insertAuditEvent, newId } from '../../lib/db';
-import { sendCustomerEmail, sendOwnerEmail, type EmailAttachment } from '../../lib/email';
+import { sendCustomerQuoteEmail, sendOwnerEmail, type EmailAttachment } from '../../lib/email';
 import { formatUsd } from '../../lib/pricing';
 import { parseCalculatorFields, priceQuote } from '../../lib/print-pricing';
 import { buildCalculatorOwnerEmail, customerEmailFromQuote, fastTurnaroundNote, publicQuoteAck } from '../../lib/quote-email';
@@ -244,12 +244,13 @@ async function handleCalculatorQuote(opts: {
     quoteUrl: page,
     priced: manual ? null : priced,
   });
-  const customerSent = await sendCustomerEmail({
+  const customerDelivery = await sendCustomerQuoteEmail({
     to: opts.email,
     subject: customerMail.subject,
     text: customerMail.text,
     html: customerMail.html,
   });
+  const customerSent = customerDelivery.ok;
   const moneyLines = manual
     ? ['Needs custom pricing. No total was saved.']
     : [
@@ -272,6 +273,7 @@ async function handleCalculatorQuote(opts: {
     replyTo: opts.email,
     text: buildCalculatorOwnerEmail({
       customerSent,
+      customerScheduled: customerDelivery.scheduled,
       firstName: opts.firstName,
       lastName: opts.lastName,
       email: opts.email,
@@ -449,19 +451,22 @@ export const POST: APIRoute = async ({ request, url }) => {
     quoteUrl: page,
     priced: null,
   });
-  const customerSent = await sendCustomerEmail({
+  const customerDelivery = await sendCustomerQuoteEmail({
     to: email,
     subject: customerMail.subject,
     text: customerMail.text,
     html: customerMail.html,
   });
+  const customerSent = customerDelivery.ok;
 
   await sendOwnerEmail({
     subject: `New quote request — ${firstName} ${lastName}`,
     replyTo: email,
     text: [
       customerSent
-        ? ''
+        ? customerDelivery.scheduled
+          ? 'Customer quote email is scheduled to go out about 5 minutes after this request.'
+          : 'Customer quote email was sent right away (scheduling was not accepted).'
         : `Customer email FAILED for ${email}. The request was saved. Follow up manually: ${page}`,
       `${firstName} ${lastName}`,
       email,

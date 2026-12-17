@@ -1069,4 +1069,191 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
       animation: none;
     }
   }
+  /* Reference-inspired styling (yesweprint.com/request_quote): pitch on the left,
+     form card on the right, crisp square tiles and chips, sentence-case labels,
+     form first on mobile. LiAlvaro brand colors are kept. */
+  .rq {
+    background: #fafafa;
+  }
+
+  .rq-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+    box-shadow: 0 12px 44px rgba(15, 23, 42, 0.12);
+    padding: 1.6rem 1.6rem 1.4rem;
+  }
+
+  .rq-progress {
+    position: relative;
+    padding-top: 4px;
+  }
+
+  .rq-progress::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: #e5e7eb;
+  }
+
+  .rq-progress__bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 0;
+  }
+
+  .rq-progress__label {
+    color: #6b7280;
+    letter-spacing: 0.08em;
+  }
+
+  .rq-fieldset legend,
+  .rq-field label {
+    font-size: 0.98rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink);
+  }
+
+  .rq-chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .rq-chips--compact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .rq-chip span {
+    min-height: 48px;
+    padding: 0.7rem 0.75rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 2px;
+    background: #fff;
+    color: #111827;
+    font-size: 0.9rem;
+  }
+
+  .rq-chips--compact .rq-chip span {
+    min-height: 40px;
+    min-width: 64px;
+    padding: 0.55rem 0.95rem;
+  }
+
+  .rq-chip:hover span {
+    border-color: color-mix(in srgb, var(--print-red) 55%, #e5e7eb);
+  }
+
+  .rq-chip:has(input:checked) span,
+  .rq-chip:has(input:focus-visible) span {
+    border-color: var(--print-red);
+    background: color-mix(in srgb, var(--print-red) 9%, white);
+    color: var(--print-red);
+    box-shadow: inset 0 0 0 1px var(--print-red);
+  }
+
+  .rq-field input,
+  .rq-field select,
+  .rq-field textarea,
+  .rq-sizes input {
+    border: 1px solid #e5e7eb;
+    border-radius: 2px;
+    background: #fff;
+  }
+
+  .rq-field input:focus,
+  .rq-field textarea:focus,
+  .rq-sizes input:focus {
+    outline: none;
+    border-color: var(--print-red);
+    box-shadow: inset 0 0 0 1px var(--print-red);
+  }
+
+  .rq-sizes label {
+    color: #374151;
+  }
+
+  .rq-date-toggle {
+    margin-top: 0.7rem;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    font-size: 0.86rem;
+  }
+
+  .rq-upload {
+    justify-items: center;
+    text-align: center;
+    padding: 1.35rem;
+    border: 1px dashed #d1d5db;
+    border-radius: 2px;
+    background: #fff;
+  }
+
+  .rq-browse {
+    border: 1px solid #e5e7eb;
+    border-radius: 2px;
+  }
+
+  .rq-submit,
+  .rq-back {
+    min-height: 48px;
+    border-radius: 2px;
+    font-size: 0.95rem;
+  }
+
+  .rq-back {
+    background: #f8f9fb;
+    color: #374151;
+    border: 1px solid #e5e7eb;
+  }
+
+  .rq-error {
+    border-radius: 2px;
+  }
+
+  @media (min-width: 901px) {
+    .rq__shell {
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    }
+
+    .rq-copy {
+      order: -1;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .rq__shell {
+      gap: 2rem;
+    }
+
+    .rq-copy {
+      order: 0;
+      padding-top: 0.5rem;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .rq-card {
+      padding: 1.2rem 1rem 1.2rem;
+    }
+
+    .rq-chips {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .rq-nav {
+      grid-template-columns: auto 1fr;
+    }
+
+    .rq-row {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
+

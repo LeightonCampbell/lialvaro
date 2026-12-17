@@ -190,6 +190,8 @@ export function customerEmailFromQuote(opts: {
 
 export function buildCalculatorOwnerEmail(opts: {
   customerSent: boolean;
+  /** False when the scheduled send was rejected and the email went out immediately. */
+  customerScheduled?: boolean;
   firstName: string;
   lastName: string;
   email: string;
@@ -203,7 +205,9 @@ export function buildCalculatorOwnerEmail(opts: {
 }): string {
   return [
     opts.customerSent
-      ? ''
+      ? opts.customerScheduled === false
+        ? 'Customer quote email was sent right away (scheduling was not accepted).'
+        : 'Customer quote email is scheduled to go out about 5 minutes after this request.'
       : `Customer email FAILED for ${opts.email}. The quote was saved. Send the quote manually: ${opts.quoteUrl}`,
     `${opts.firstName} ${opts.lastName}`,
     opts.email,
@@ -240,6 +244,7 @@ export type ResendBody = {
   html?: string;
   reply_to?: string;
   attachments?: unknown;
+  scheduled_at?: string;
 };
 
 export function customerResendBody(opts: {
@@ -249,6 +254,7 @@ export function customerResendBody(opts: {
   html?: string;
   replyTo?: string;
   attachments?: unknown;
+  scheduledAt?: string;
 }): ResendBody {
   return {
     from: QUOTE_FROM,
@@ -258,5 +264,6 @@ export function customerResendBody(opts: {
     ...(opts.html ? { html: opts.html } : {}),
     ...(opts.replyTo ? { reply_to: opts.replyTo } : {}),
     ...(opts.attachments ? { attachments: opts.attachments } : {}),
+    ...(opts.scheduledAt ? { scheduled_at: opts.scheduledAt } : {}),
   };
 }

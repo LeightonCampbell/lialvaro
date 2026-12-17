@@ -2,14 +2,14 @@
 import Layout from '../../layouts/Layout.astro';
 import { claimText } from '../../lib/claims';
 
-const replyClaim = claimText('quote-response-1-business-hour') ?? 'We typically respond to quote requests within one business hour.';
+const replyClaim = claimText('quote-response-1-business-hour') ?? 'We typically respond to quote requests within 20 minutes.';
 const phone = '(310) 904-2655';
 const phoneHref = 'tel:3109042655';
 ---
 
 <Layout
   title="Quote Request Received"
-  description="Thanks for requesting a quote from LiAlvaro. We typically reply within one business hour."
+  description="Thanks for requesting a quote from LiAlvaro. We typically reply within 20 minutes."
   noindex={true}
 >
   <div class="rqt">
@@ -18,7 +18,7 @@ const phoneHref = 'tel:3109042655';
       <p class="rqt__eyebrow">Request received</p>
       <h1>Thanks — check your email</h1>
       <p class="rqt__lede">
-        We emailed your quote<span id="emailedToWrap" hidden> to <strong id="emailedTo"></strong></span>.
+        We’ll email your quote<span id="emailedToWrap" hidden> to <strong id="emailedTo"></strong></span> in about 5 minutes.
         Check your inbox and your spam folder. {replyClaim}
       </p>
 

@@ -9,7 +9,7 @@ interface Props {
 const { service } = Astro.props;
 const turnstileSiteKey = (await readSecret('TURNSTILE_SITE_KEY')) ?? '';
 const uid = `svc-${service.slug}`;
-const formFootnote = 'We usually respond to quote requests within one business hour.';
+const formFootnote = 'We usually respond to quote requests within 20 minutes.';
 
 const makeOptions = ['T-Shirts', 'Hats', 'Hoodies', 'Polo Shirts', 'Bags', 'Other'] as const;
 const pieceRanges = [
