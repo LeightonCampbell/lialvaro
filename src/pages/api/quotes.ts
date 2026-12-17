@@ -291,6 +291,34 @@ async function handleCalculatorQuote(opts: {
   return json(publicQuoteAck(opts.email, customerSent));
 }
 
+const SIZE_ORDER = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'];
+
+/**
+ * Polo Shirts use the size-quantity picker but have no approved price, so they stay
+ * a manual quote. Reads sizes_json and returns the breakdown and total pieces.
+ */
+export function parsePoloSizes(raw: string): { sizes: Record<string, number>; pieces: number } | { error: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw || '{}');
+  } catch {
+    return { error: 'Size quantities could not be read.' };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { error: 'Size quantities could not be read.' };
+  }
+  const sizes: Record<string, number> = {};
+  for (const [size, value] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!SIZE_ORDER.includes(size)) return { error: 'Size quantities could not be read.' };
+    const qty = Math.floor(Number(value));
+    if (!Number.isFinite(qty) || qty < 0 || qty > 100000) return { error: 'Size quantities could not be read.' };
+    if (qty > 0) sizes[size] = qty;
+  }
+  const ordered: Record<string, number> = {};
+  for (const size of SIZE_ORDER) if (sizes[size]) ordered[size] = sizes[size];
+  return { sizes: ordered, pieces: Object.values(ordered).reduce((sum, qty) => sum + qty, 0) };
+}
+
 export const POST: APIRoute = async ({ request, url }) => {
   let form: FormData;
   try {
@@ -338,8 +366,20 @@ export const POST: APIRoute = async ({ request, url }) => {
   if (piecesRange && !PIECE_RANGES.includes(piecesRange)) {
     return json({ error: 'Choose a valid piece range.' }, 400);
   }
-  const pieceCount = Number(pieces);
-  if (!Number.isFinite(pieceCount) || pieceCount < 1) return json({ error: 'Enter how many pieces you need.' }, 400);
+  // Polo Shirts send size quantities instead of a piece range.
+  const sizesJson = text(form, 'sizes_json', 4000);
+  const poloSizes = designTypes.includes('Polo Shirts') && sizesJson !== '';
+  let poloBreakdown: Record<string, number> | null = null;
+  let pieceCount = Number(pieces);
+  if (poloSizes) {
+    const parsedSizes = parsePoloSizes(sizesJson);
+    if ('error' in parsedSizes) return json({ error: parsedSizes.error }, 400);
+    if (parsedSizes.pieces < 1) return json({ error: 'Enter a quantity for at least one size.' }, 400);
+    poloBreakdown = parsedSizes.sizes;
+    pieceCount = parsedSizes.pieces;
+  } else if (!Number.isFinite(pieceCount) || pieceCount < 1) {
+    return json({ error: 'Enter how many pieces you need.' }, 400);
+  }
   if (
     timing &&
     !TIMING_OPTIONS.includes(timing) &&
@@ -374,7 +414,8 @@ export const POST: APIRoute = async ({ request, url }) => {
     designTypes,
     projectDescription: projectDescription || undefined,
     pieces: pieceCount,
-    piecesRange: piecesRange || undefined,
+    piecesRange: poloBreakdown ? undefined : piecesRange || undefined,
+    sizes: poloBreakdown ?? undefined,
     timing: timing || undefined,
     needByDate: needByDate || undefined,
     colors,
@@ -434,14 +475,19 @@ export const POST: APIRoute = async ({ request, url }) => {
     service ? `Service: ${service}` : '',
     `Making: ${designTypes.join(', ')}`,
     projectDescription ? `Project: ${projectDescription}` : '',
-    piecesRange ? `Piece range: ${piecesRange}` : '',
-    `Pieces: ${pieceCount}`,
+    poloBreakdown
+      ? `Sizes: ${Object.entries(poloBreakdown).map(([size, qty]) => `${size} × ${qty}`).join(', ')}`
+      : piecesRange
+        ? `Piece range: ${piecesRange}`
+        : '',
+    poloBreakdown ? `Total pieces: ${pieceCount}` : `Pieces: ${pieceCount}`,
     timing ? `Timing: ${timing}` : '',
     text(form, 'art_fee', 8).toLowerCase() === 'yes' ? 'Design help or artwork cleanup: yes' : '',
     fastTurnaroundNote(turnaroundChoice),
     needByDate ? `Need by: ${needByDate}` : '',
     colors ? `Colors: ${colors}` : '',
     blanks === 'yes' || blanks === 'no' ? `Providing blanks: ${blanks}` : '',
+    text(form, 'customer_supplied', 8).toLowerCase() === 'yes' ? 'Customer is supplying the garments' : '',
     material ? `Material: ${material}` : '',
   ].filter(Boolean);
   const customerMail = customerEmailFromQuote({
