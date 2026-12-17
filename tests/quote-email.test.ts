@@ -355,3 +355,34 @@ describe('sendCustomerQuoteEmail', () => {
     expect(result).toEqual({ ok: false, scheduled: false });
   });
 });
+
+describe('Polo Shirts size breakdown', () => {
+  it('reads sizes_json, orders sizes, and totals the pieces', async () => {
+    const { parsePoloSizes } = await import('../src/pages/api/quotes');
+    expect(parsePoloSizes('{"XL":4,"M":6,"S":0}')).toEqual({ sizes: { M: 6, XL: 4 }, pieces: 10 });
+    expect(parsePoloSizes('{}')).toEqual({ sizes: {}, pieces: 0 });
+  });
+
+  it('rejects unreadable size quantities', async () => {
+    const { parsePoloSizes } = await import('../src/pages/api/quotes');
+    expect(parsePoloSizes('not json')).toHaveProperty('error');
+    expect(parsePoloSizes('[1,2]')).toHaveProperty('error');
+    expect(parsePoloSizes('{"XXS":3}')).toHaveProperty('error');
+    expect(parsePoloSizes('{"M":-2}')).toHaveProperty('error');
+  });
+
+  it('lists the polo size breakdown and total in the customer email with the rush note', async () => {
+    const { customerEmailFromQuote, fastTurnaroundNote } = await import('../src/lib/quote-email');
+    const mail = customerEmailFromQuote({
+      firstName: 'Alex',
+      summary: ['Making: Polo Shirts', 'Sizes: M × 6, XL × 4', 'Total pieces: 10', 'Timing: Rush 2–3 days', fastTurnaroundNote('rush')],
+      quoteUrl: QUOTE_URL,
+      priced: null,
+    });
+    expect(mail.text).toContain('Sizes: M × 6, XL × 4');
+    expect(mail.text).toContain('Total pieces: 10');
+    expect(mail.text).toContain('Rush and same-day are DTG or DTF only, up to 24 pieces.');
+    expect(mail.html).toContain('Sizes: M × 6, XL × 4');
+    expect(mail.text).not.toMatch(/\$\d/);
+  });
+});

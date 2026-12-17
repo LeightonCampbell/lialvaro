@@ -15,6 +15,12 @@ const GARMENT_BY_LABEL: Record<string, string> = {
   Hoodies: 'hoodie',
 };
 
+/**
+ * Polo Shirts use the same size-quantity picker as the priced garments, but there
+ * is no approved polo price, so they are submitted as an inquiry (manual quote).
+ */
+const SIZE_PICKER_INQUIRY = new Set(['Polo Shirts']);
+
 export type CalculatorUiState = {
   mode: 'unset' | 'inquiry' | 'calculator';
   blocked: boolean;
@@ -55,14 +61,16 @@ export function bindQuoteCalculator(form: HTMLFormElement): { getState: () => Ca
   function sync() {
     const make = selectedMake(form);
     const garment = GARMENT_BY_LABEL[make];
-    const mode: CalculatorUiState['mode'] = garment ? 'calculator' : make ? 'inquiry' : 'unset';
+    const sizePicker = Boolean(garment) || SIZE_PICKER_INQUIRY.has(make);
+    const mode: CalculatorUiState['mode'] = sizePicker ? 'calculator' : make ? 'inquiry' : 'unset';
     if (calculator instanceof HTMLElement) calculator.hidden = mode !== 'calculator';
     if (inquiry instanceof HTMLElement) inquiry.hidden = mode !== 'inquiry';
     if (calculator instanceof HTMLElement) setGroupEnabled(calculator, mode === 'calculator');
     if (inquiry instanceof HTMLElement) setGroupEnabled(inquiry, mode === 'inquiry');
 
     const modeInput = field(form, '[data-quote-mode]');
-    if (modeInput) modeInput.value = mode === 'calculator' ? 'calculator' : 'inquiry';
+    // Only priced garments go to the calculator endpoint. Polo sizes go to the inquiry path.
+    if (modeInput) modeInput.value = garment ? 'calculator' : 'inquiry';
     const garmentInput = field(form, '[data-garment]');
     if (garmentInput) garmentInput.value = garment ?? '';
 
