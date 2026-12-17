@@ -19,23 +19,36 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
       <ul class="lines" id="lineList" hidden></ul>
       <div class="summary" id="summary" hidden>
         <p class="total">Subtotal: <strong id="subtotal">$0.00</strong></p>
+        <fieldset class="fulfillment">
+          <legend>Delivery</legend>
+          <label>
+            <input type="radio" name="fulfillment" value="ship" checked />
+            Ship — shipping calculated at fulfillment
+          </label>
+          <label>
+            <input type="radio" name="fulfillment" value="pickup" />
+            Pickup in Los Angeles — free
+          </label>
+        </fieldset>
         <label class="same-day" id="sameDayRow">
           <input type="checkbox" id="sameDay" />
-          <span id="sameDayLabel">Request same-day (up to 12 pcs, before 11am PT, LA ZIPs — we confirm after address)</span>
+          <span id="sameDayLabel">Request same-day (up to 24 pcs, before 11am PT, LA ZIPs — we confirm after address)</span>
         </label>
         <div class="actions">
           <button type="button" class="ds-btn ds-btn--primary" id="checkoutBtn">Checkout</button>
           <Button variant="ghost" href="/shop/">Continue shopping</Button>
         </div>
         <p class="error" id="cartError" hidden></p>
-        <p class="hint">Tax and shipping calculated at checkout. Questions? {phone}</p>
+        <p class="hint" id="fulfillmentHint">Shipping is calculated at fulfillment. Tax is calculated at checkout.</p>
+        <p class="hint">Questions? {phone}</p>
       </div>
     </div>
   </div>
 </Layout>
 
 <script>
-  import { readCart, setQuantity, clearCart, cartCount } from '../../scripts/cart.ts';
+  import { readCart, setQuantity, clearCart, cartCount, type CartLine } from '../../scripts/cart.ts';
+  import { DESIGN_STUDIO_METHOD, printedUnitCents, type Garment } from '../../lib/print-pricing.ts';
   import { track } from '../../scripts/analytics.ts';
 
   type CatalogVariant = {
@@ -43,20 +56,46 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
     name: string;
     retailPriceCents: number;
     lane: string;
-    product: { name: string; slug: string };
+    product: { name: string; slug: string; vendorId: string };
   };
+  type StoreRow = { slug: string; vendorId: string; markupBps: number };
 
   const catalog: CatalogVariant[] = [];
+  const stores: StoreRow[] = [];
 
   async function loadCatalog() {
     const res = await fetch('/api/catalog.json');
     if (!res.ok) return;
-    const data = (await res.json()) as { variants: CatalogVariant[] };
+    const data = (await res.json()) as { variants: CatalogVariant[]; stores?: StoreRow[] };
     catalog.splice(0, catalog.length, ...(data.variants ?? []));
+    stores.splice(0, stores.length, ...(data.stores ?? []));
+  }
+
+  function storeUnit(line: CartLine, catalogCents: number, vendorId: string) {
+    const store = stores.find((entry) => entry.slug === line.storeSlug && entry.vendorId === vendorId);
+    if (!store || store.markupBps <= 0) return catalogCents;
+    return Math.round((catalogCents * (10000 + store.markupBps)) / 10000);
   }
 
   function money(cents: number) {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
+  }
+
+  function lineUnitCents(line: CartLine, lines: CartLine[], catalogCents: number, vendorId = '') {
+    const garment: Garment | null = line.studioPrice === 'hoodie' ? 'hoodie' : line.studioPrice === 'tee' ? 'tee' : null;
+    if (!garment || !line.designId) return storeUnit(line, catalogCents, vendorId);
+    const total = lines
+      .filter((entry) => entry.designId === line.designId && (entry.studioPrice === 'tee' || entry.studioPrice === 'hoodie'))
+      .reduce((sum, entry) => sum + entry.quantity, 0);
+    return (
+      printedUnitCents({
+        garment,
+        method: DESIGN_STUDIO_METHOD,
+        totalPieces: total,
+        size: line.size || 'M',
+        positions: Math.max(1, Math.min(2, line.printPositions ?? 1)),
+      }) ?? catalogCents
+    );
   }
 
   function render() {
@@ -86,36 +125,53 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
         if (!variant) {
           return `<li class="line">Unknown item (${line.variantId}) <button data-remove="${line.variantId}" type="button">Remove</button></li>`;
         }
-        subtotal += variant.retailPriceCents * line.quantity;
+        const unit = lineUnitCents(line, lines, variant.retailPriceCents, variant.product.vendorId);
+        subtotal += unit * line.quantity;
+        const designAttr = line.designId ? ` data-design="${line.designId}"` : '';
+        const sizeAttr = line.size ? ` data-size="${line.size}"` : '';
+        const storeAttr = ` data-store="${line.storeSlug ?? ''}"`;
+        const positionMeta = line.positions ? ` · ${line.positions}` : '';
+        const designMeta = line.designId
+          ? `<div class="meta">Custom design ${line.designId.slice(0, 12)}…${line.size ? ` · Size ${line.size}` : ''}${positionMeta}</div>`
+          : '';
         return `<li class="line">
           <div>
             <a href="/shop/${variant.product.slug}/">${variant.product.name}</a>
             <div class="meta">${variant.name}</div>
+            ${designMeta}
           </div>
           <div class="qty">
-            <button type="button" data-dec="${variant.id}" aria-label="Decrease">−</button>
+            <button type="button" data-dec="${variant.id}"${designAttr}${sizeAttr}${storeAttr} aria-label="Decrease">−</button>
             <span>${line.quantity}</span>
-            <button type="button" data-inc="${variant.id}" aria-label="Increase">+</button>
+            <button type="button" data-inc="${variant.id}"${designAttr}${sizeAttr}${storeAttr} aria-label="Increase">+</button>
           </div>
-          <div class="price">${money(variant.retailPriceCents * line.quantity)}</div>
+          <div class="price">${money(unit * line.quantity)}</div>
         </li>`;
       })
       .join('');
 
     subtotalEl.textContent = money(subtotal);
+    const fulfillment = document.querySelector<HTMLInputElement>('input[name="fulfillment"]:checked');
+    const hint = document.getElementById('fulfillmentHint');
+    if (hint) {
+      hint.textContent =
+        fulfillment?.value === 'pickup'
+          ? 'Local pickup is free. Tax is calculated at checkout.'
+          : 'Shipping is calculated at fulfillment. Tax is calculated at checkout.';
+    }
 
     const sameDayInput = document.getElementById('sameDay');
     const sameDayLabel = document.getElementById('sameDayLabel');
     const pieces = cartCount(lines);
-    const sameDayOk = pieces >= 1 && pieces <= 12;
+    const sameDayOk = pieces >= 1 && pieces <= 24;
     if (sameDayInput instanceof HTMLInputElement) {
       sameDayInput.disabled = !sameDayOk;
       if (!sameDayOk) sameDayInput.checked = false;
     }
     if (sameDayLabel) {
       sameDayLabel.textContent = sameDayOk
-        ? 'Request same-day (up to 12 pcs, before 11am PT, LA ZIPs — we confirm after address)'
-        : 'Same-day unavailable over 12 pieces (cutoff 11am PT, LA ZIPs)';
+        ? 'Request same-day (up to 24 pcs, before 11am PT, LA ZIPs — we confirm after address)'
+        : 'Same-day unavailable over 24 pieces (cutoff 11am PT, LA ZIPs)';
     }
   }
 
@@ -125,16 +181,25 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
     const inc = target.getAttribute('data-inc');
     const dec = target.getAttribute('data-dec');
     const remove = target.getAttribute('data-remove');
+    const designId = target.getAttribute('data-design') || undefined;
+    const size = target.getAttribute('data-size') || undefined;
+    const storeSlug = target.getAttribute('data-store') || undefined;
+    const match = (variantId: string) =>
+      readCart().find(
+        (l) =>
+          l.variantId === variantId &&
+          (l.designId || undefined) === designId &&
+          (l.size || undefined) === size &&
+          (l.storeSlug || undefined) === storeSlug,
+      );
     if (inc) {
-      const line = readCart().find((l) => l.variantId === inc);
-      setQuantity(inc, (line?.quantity ?? 0) + 1);
+      setQuantity(inc, (match(inc)?.quantity ?? 0) + 1, designId, size, storeSlug);
       render();
     } else if (dec) {
-      const line = readCart().find((l) => l.variantId === dec);
-      setQuantity(dec, (line?.quantity ?? 1) - 1);
+      setQuantity(dec, (match(dec)?.quantity ?? 1) - 1, designId, size, storeSlug);
       render();
     } else if (remove) {
-      setQuantity(remove, 0);
+      setQuantity(remove, 0, designId, size, storeSlug);
       render();
     }
   });
@@ -152,12 +217,14 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
     }
     try {
       const sameDay = document.getElementById('sameDay');
+      const fulfillment = document.querySelector<HTMLInputElement>('input[name="fulfillment"]:checked');
       const res = await fetch('/api/create-checkout-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           items,
           sameDayRequested: sameDay instanceof HTMLInputElement && sameDay.checked,
+          fulfillment: fulfillment?.value === 'pickup' ? 'pickup' : 'ship',
         }),
       });
       const raw = await res.text();
@@ -183,6 +250,10 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
         btn.textContent = 'Checkout';
       }
     }
+  });
+
+  document.querySelectorAll('input[name="fulfillment"]').forEach((input) => {
+    input.addEventListener('change', () => render());
   });
 
   await loadCatalog();
@@ -220,8 +291,8 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
   .qty button {
     min-width: 44px;
     min-height: 44px;
-    border: 2px solid var(--ink);
-    border-radius: var(--radius-md);
+    border: 0;
+    border-radius: var(--radius-pill);
     background: var(--white);
     font-size: 1.1rem;
     cursor: pointer;
@@ -245,8 +316,8 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
     justify-content: center;
     min-height: 44px;
     padding: 0.7rem 1.15rem;
-    border: 2px solid var(--print-red);
-    border-radius: var(--radius-md);
+    border: 0;
+    border-radius: var(--radius-pill);
     background: var(--print-red);
     color: var(--white);
     font-family: var(--font-body);
@@ -267,6 +338,24 @@ const phone = claimText('phone-310-904-2655') ?? 'Call (310) 904-2655.';
     gap: 0.5rem;
     align-items: flex-start;
     margin: 0.75rem 0;
+    font-size: var(--text-sm);
+  }
+  .fulfillment {
+    margin: 0.75rem 0 0;
+    padding: 0;
+    border: 0;
+    display: grid;
+    gap: 0.4rem;
+  }
+  .fulfillment legend {
+    font-size: var(--text-sm);
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+  }
+  .fulfillment label {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
     font-size: var(--text-sm);
   }
 </style>

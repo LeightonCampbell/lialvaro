@@ -3,7 +3,7 @@
   "public_claim_id": "same-day-printing",
   "cutoff_local": "11:00",
   "timezone": "America/Los_Angeles",
-  "max_pieces": 12,
+  "max_pieces": 24,
   "eligible_lanes": ["local"],
   "eligible_zips": [
     "90001",
@@ -79,5 +79,5 @@
     "90404",
     "90405"
   ],
-  "notes": "Owner locked 2026-10-27: max 12 pieces, cutoff 11:00 America/Los_Angeles, existing LA ZIP allowlist kept."
+  "notes": "Owner locked 2026-10-27, max pieces raised to 24 on 2026-12-15 with the approved pricing (same-day max 24 pcs); cutoff 11:00 America/Los_Angeles, existing LA ZIP allowlist kept."
 }

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-label="Long sleeve tee">
+  <rect width="800" height="800" fill="#f4f1ea"/>
+  <path fill="#1b2233" d="M270 200c30-30 230-30 260 0l120 90-40 330-50-10 10-200-40 20v280H270V430l-40-20 10 200-50 10-40-330z"/>
+  <path fill="#f4f1ea" d="M340 204c20 36 100 36 120 0 8 28-10 48-60 48s-68-20-60-48z"/>
+  <text x="400" y="720" text-anchor="middle" font-family="Poppins, sans-serif" font-size="28" fill="#6e6e73">Long sleeve · brand to be confirmed</text>
+</svg>

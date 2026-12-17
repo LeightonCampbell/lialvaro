@@ -1,0 +1,226 @@
+{
+  "_notes": "House blank apparel sold unprinted. To add a real Gildan (or other) style: set brand and style on the product, add a per-product \"sizes\" list when a style does not go to 5XL (omit it to use the top-level sizes), set \"photoColor\" when the product photo shows one color, replace or extend colors (name + 3-letter sku code + optional hex), then run `node scripts/gen-blank-sql.mjs > migrations/NNNN_blank_catalog_update.sql` and apply that migration to D1 before deploying. Prices come from src/data/print-pricing.ts (blankCents plus size steps), never from this file. Variant ids are var_<product key>_<size>_<color>.",
+  "vendorId": "vnd_lialvaro_blanks",
+  "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL",
+    "2XL",
+    "3XL",
+    "4XL",
+    "5XL"
+  ],
+  "products": [
+    {
+      "key": "tee",
+      "id": "prd_blank_tee",
+      "idKey": "blank_tee",
+      "slug": "blank-tee",
+      "garment": "tee",
+      "name": "Blank Tee",
+      "skuCode": "TEE",
+      "description": "Blank classic tee, sold unprinted. Brand to be confirmed. Colors shown are stand-ins until the blank supplier is named.",
+      "imageUrl": "/studio/tee-front.jpg",
+      "brand": null,
+      "style": null,
+      "colors": [
+        {
+          "name": "Black",
+          "code": "BLK",
+          "hex": "#1b2233"
+        },
+        {
+          "name": "White",
+          "code": "WHT",
+          "hex": "#f5f5f5"
+        },
+        {
+          "name": "Navy",
+          "code": "NVY",
+          "hex": "#1f2a44"
+        },
+        {
+          "name": "Grey",
+          "code": "GRY",
+          "hex": "#9a9a9a"
+        }
+      ]
+    },
+    {
+      "key": "longsleeve",
+      "id": "prd_blank_longsleeve",
+      "idKey": "blank_longsleeve",
+      "slug": "blank-long-sleeve",
+      "garment": "longsleeve",
+      "name": "Gildan 5400 Heavy Cotton Long Sleeve T-Shirt",
+      "skuCode": "LST",
+      "description": "Gildan 5400 unisex long sleeve tee, sold unprinted. 5.3 oz, 100% cotton (Sport Grey and Dark Heather are cotton/poly blends), classic fit with rib cuffs, taped neck and shoulders, and a tear-away label. Sizes S to 3XL.",
+      "imageUrl": "/images/products/gildan-5400-black-front.jpg",
+      "brand": "Gildan",
+      "style": "5400",
+      "colors": [
+        {
+          "name": "Black",
+          "code": "BLK",
+          "hex": "#25282a"
+        },
+        {
+          "name": "White",
+          "code": "WHT",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "Navy",
+          "code": "NVY",
+          "hex": "#263147"
+        },
+        {
+          "name": "Sport Grey",
+          "code": "SGY",
+          "hex": "#97999b"
+        },
+        {
+          "name": "Royal",
+          "code": "ROY",
+          "hex": "#224d8f"
+        },
+        {
+          "name": "Red",
+          "code": "RED",
+          "hex": "#ba0c2f"
+        },
+        {
+          "name": "Charcoal",
+          "code": "CHL",
+          "hex": "#66676c"
+        },
+        {
+          "name": "Forest",
+          "code": "FOR",
+          "hex": "#273b33"
+        },
+        {
+          "name": "Maroon",
+          "code": "MAR",
+          "hex": "#5b2b42"
+        },
+        {
+          "name": "Dark Heather",
+          "code": "DHT",
+          "hex": "#425563"
+        }
+      ],
+      "photoColor": "Black",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "2XL",
+        "3XL"
+      ]
+    },
+    {
+      "key": "sweater",
+      "id": "prd_blank_sweater",
+      "idKey": "blank_sweater",
+      "slug": "blank-sweater",
+      "garment": "sweater",
+      "name": "Gildan 18000 Heavy Blend Crewneck Sweatshirt",
+      "skuCode": "SWT",
+      "description": "Gildan 18000 unisex crewneck sweatshirt, sold unprinted. 8 oz, 50/50 cotton/polyester fleece, classic fit with 1x1 rib and spandex at the cuffs and waistband, and a tear-away label. Sizes S to 5XL.",
+      "imageUrl": "/images/products/gildan-18000-black-front.jpg",
+      "brand": "Gildan",
+      "style": "18000",
+      "colors": [
+        {
+          "name": "Black",
+          "code": "BLK",
+          "hex": "#25282a"
+        },
+        {
+          "name": "White",
+          "code": "WHT",
+          "hex": "#ffffff"
+        },
+        {
+          "name": "Navy",
+          "code": "NVY",
+          "hex": "#263147"
+        },
+        {
+          "name": "Sport Grey",
+          "code": "SGY",
+          "hex": "#97999b"
+        },
+        {
+          "name": "Royal",
+          "code": "ROY",
+          "hex": "#224d8f"
+        },
+        {
+          "name": "Red",
+          "code": "RED",
+          "hex": "#ba0c2f"
+        },
+        {
+          "name": "Charcoal",
+          "code": "CHL",
+          "hex": "#66676c"
+        },
+        {
+          "name": "Forest",
+          "code": "FOR",
+          "hex": "#273b33"
+        },
+        {
+          "name": "Maroon",
+          "code": "MAR",
+          "hex": "#5b2b42"
+        },
+        {
+          "name": "Sand",
+          "code": "SND",
+          "hex": "#cabfad"
+        }
+      ],
+      "photoColor": "Black"
+    },
+    {
+      "key": "hoodie",
+      "id": "prd_blank_hoodie",
+      "idKey": "blank_hoodie",
+      "slug": "blank-hoodie",
+      "garment": "hoodie",
+      "name": "Blank Hoodie",
+      "skuCode": "HOD",
+      "description": "Blank pullover hoodie, sold unprinted. Brand to be confirmed. Colors shown are stand-ins until the blank supplier is named.",
+      "imageUrl": "/studio/hoodie-front.jpg",
+      "brand": null,
+      "style": null,
+      "colors": [
+        {
+          "name": "Black",
+          "code": "BLK",
+          "hex": "#1b2233"
+        },
+        {
+          "name": "White",
+          "code": "WHT",
+          "hex": "#f5f5f5"
+        },
+        {
+          "name": "Navy",
+          "code": "NVY",
+          "hex": "#1f2a44"
+        },
+        {
+          "name": "Grey",
+          "code": "GRY",
+          "hex": "#9a9a9a"
+        }
+      ]
+    }
+  ]
+}

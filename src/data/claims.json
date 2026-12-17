@@ -17,9 +17,9 @@
     },
     {
       "id": "no-minimums",
-      "text": "No minimum order quantity.",
+      "text": "No minimum on DTG, DTF, or blank garments. Silkscreen printing starts at 24 pieces.",
       "confirmed": true,
-      "notes": "Owner confirmed 2026-10-21. Bulk pricing for screen printing may still benefit at higher quantities — do not invent thresholds unless added as a separate claim.",
+      "notes": "Owner price list 2026-12-15. DTG, DTF, and blanks have no minimum. Screen printing rejects orders under 24 pieces.",
       "surfaces": ["home", "shop", "design", "quote-modal", "faq"]
     },
     {
@@ -38,7 +38,7 @@
     },
     {
       "id": "quote-response-1-business-hour",
-      "text": "We typically respond to quote requests within one business hour.",
+      "text": "We typically respond to quote requests within 20 minutes.",
       "confirmed": true,
       "notes": "Owner confirmed 2026-10-21.",
       "surfaces": ["home", "quote-modal", "faq"]
@@ -52,9 +52,9 @@
     },
     {
       "id": "turnaround-rush-4",
-      "text": "Rush orders (about 4 business days) are available for an additional fee.",
+      "text": "Rush orders (2–3 business days) are available for DTG and DTF orders of up to 24 pieces for an additional fee.",
       "confirmed": true,
-      "notes": "Owner confirmed 2026-10-21. Do not invent the fee amount until pricing.json exists.",
+      "notes": "Owner confirmed 2026-10-21. Rush window and eligibility updated 2026-12-15 to match the approved price list in src/data/print-pricing.ts. Do not print the fee on public pages; it appears on each emailed quote.",
       "surfaces": ["faq", "quote-modal"]
     },
     {

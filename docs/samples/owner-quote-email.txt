@@ -1,0 +1,16 @@
+Customer quote email is scheduled to go out about 5 minutes after this request.
+Alex Rivera
+alex@example.com
+(310) 904-2655
+Making: T-Shirts
+Color: Black
+Method: DTG
+Pieces: 10
+DTG tee, M, 1 position × 10 = $230.00
+Subtotal: $230.00
+Total: $230.00
+Deposit due: $230.00
+Pickup (free)
+Quote token: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+Customer page: https://www.lialvaro.com/quotes/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/
+Admin: https://www.lialvaro.com/admin/

@@ -1,0 +1,730 @@
+---
+import { readSecret } from '../lib/env';
+import type { StudioService } from '../data/services';
+
+interface Props {
+  service: StudioService;
+}
+
+const { service } = Astro.props;
+const turnstileSiteKey = (await readSecret('TURNSTILE_SITE_KEY')) ?? '';
+const uid = `svc-${service.slug}`;
+const formFootnote = 'We usually respond to quote requests within 20 minutes.';
+
+const makeOptions = ['T-Shirts', 'Hats', 'Hoodies', 'Polo Shirts', 'Bags', 'Other'] as const;
+const pieceRanges = [
+  { value: '1-11', label: '1–11' },
+  { value: '12-23', label: '12–23' },
+  { value: '24-47', label: '24–47' },
+  { value: '48-99', label: '48–99' },
+  { value: '100+', label: '100+' },
+] as const;
+const timingOptions = [
+  { value: 'ASAP', label: 'ASAP' },
+  { value: '7 days', label: '7 days' },
+  { value: '14 days', label: '14 days' },
+  { value: 'flexible', label: "I'm flexible" },
+] as const;
+---
+
+<section class="svc-form" id="quote" aria-labelledby={`${uid}-title`}>
+  <div class="svc-form__intro">
+    <p class="svc-form__eyebrow">Quote for {service.shortLabel}</p>
+    <h2 id={`${uid}-title`}>Let’s price your {service.label.toLowerCase()} job</h2>
+    <p>{service.formIntro}</p>
+    <p class="svc-form__hint">{service.minPiecesHint}</p>
+  </div>
+
+  <form
+    class="svc-form__panel"
+    id={`${uid}-form`}
+    action="/api/quotes"
+    method="POST"
+    novalidate
+    data-service-form
+    data-ask-colors={service.askColors ? '1' : '0'}
+  >
+    <input type="hidden" name="_subject" value={`New ${service.label} Quote — LiAlvaro`} />
+    <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off" />
+    <input type="hidden" name="service" value={service.serviceValue} />
+
+    <div class="svc-progress" aria-label="Quote steps">
+      <div class="svc-progress__bar" data-progress-bar style="width: 50%"></div>
+      <p class="svc-progress__label">
+        <span data-step-label>Step 1 of 2 — What you need</span>
+        <span>1 min</span>
+      </p>
+    </div>
+
+    <div class="svc-error" data-error aria-live="polite" hidden></div>
+
+    <div class="svc-step" data-step-panel="1">
+      <fieldset class="svc-fieldset">
+        <legend>What would you like to make?*</legend>
+        <div class="svc-chips" role="radiogroup" aria-label="What would you like to make?">
+          {
+            makeOptions.map((option) => (
+              <label class="svc-chip">
+                <input type="radio" name="quote-design-type" value={option} data-make />
+                <span>{option}</span>
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
+
+      <div class="svc-field" data-other-wrap hidden>
+        <label for={`${uid}-other`}>Please describe your project*</label>
+        <input
+          id={`${uid}-other`}
+          name="project_description"
+          type="text"
+          data-other
+          placeholder="e.g. event tote bags with a 2-color logo"
+        />
+      </div>
+
+      {
+        service.askColors ? (
+          <div class="svc-field">
+            <label for={`${uid}-colors`}>How many colors are in your design?*</label>
+            <select id={`${uid}-colors`} name="colors" data-colors>
+              <option value="" disabled selected>
+                Please select
+              </option>
+              <option value="1">1 Color</option>
+              <option value="2">2 Colors</option>
+              <option value="3">3 Colors</option>
+              <option value="4">4 Colors</option>
+              <option value="5">5 Colors</option>
+              <option value="6+">More than 5 colors</option>
+            </select>
+          </div>
+        ) : null
+      }
+
+      <fieldset class="svc-fieldset">
+        <legend>How many pieces do you need?*</legend>
+        <div class="svc-chips svc-chips--compact" role="radiogroup" aria-label="How many pieces do you need?">
+          {
+            pieceRanges.map((range) => (
+              <label class="svc-chip">
+                <input type="radio" name="pieces_range" value={range.value} data-range />
+                <span>{range.label}</span>
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
+
+      <div class="svc-field" data-exact-wrap hidden>
+        <label for={`${uid}-pieces`}>Exact number of pieces*</label>
+        <input
+          id={`${uid}-pieces`}
+          name="pieces"
+          type="number"
+          min="1"
+          step="1"
+          inputmode="numeric"
+          placeholder="e.g. 48"
+          data-pieces
+        />
+      </div>
+
+      <fieldset class="svc-fieldset">
+        <legend>How fast do you need them?*</legend>
+        <div class="svc-chips svc-chips--compact" role="radiogroup" aria-label="How fast do you need them?">
+          {
+            timingOptions.map((option) => (
+              <label class="svc-chip">
+                <input type="radio" name="timing" value={option.value} data-timing />
+                <span>{option.label}</span>
+              </label>
+            ))
+          }
+        </div>
+        <button type="button" class="svc-date-toggle" data-date-toggle>Choose your desired date.</button>
+        <div class="svc-field" data-date-wrap hidden>
+          <label for={`${uid}-date`}>Exact date (optional)</label>
+          <input id={`${uid}-date`} name="need_by_date" type="date" data-date />
+        </div>
+      </fieldset>
+
+      <button type="button" class="svc-btn svc-btn--primary svc-btn--block" data-next>Continue</button>
+      <p class="svc-footnote">{formFootnote}</p>
+    </div>
+
+    <div class="svc-step" data-step-panel="2" hidden>
+      <div class="svc-row">
+        <div class="svc-field">
+          <label for={`${uid}-fname`}>First name*</label>
+          <input id={`${uid}-fname`} name="first_name" type="text" autocomplete="given-name" data-fname />
+        </div>
+        <div class="svc-field">
+          <label for={`${uid}-lname`}>Last name*</label>
+          <input id={`${uid}-lname`} name="last_name" type="text" autocomplete="family-name" data-lname />
+        </div>
+      </div>
+      <div class="svc-row">
+        <div class="svc-field">
+          <label for={`${uid}-phone`}>Phone*</label>
+          <input id={`${uid}-phone`} name="phone" type="tel" autocomplete="tel" placeholder="(310) 000-0000" data-phone />
+        </div>
+        <div class="svc-field">
+          <label for={`${uid}-email`}>Email*</label>
+          <input id={`${uid}-email`} name="email" type="email" autocomplete="email" placeholder="you@email.com" data-email />
+        </div>
+      </div>
+
+      <div class="svc-field">
+        <label for={`${uid}-notes`}>Order details — colors, sizes, notes</label>
+        <textarea
+          id={`${uid}-notes`}
+          name="design_notes"
+          rows="4"
+          placeholder="e.g. 50 black tees, 2 colors printed on the front, by the 20th"
+        ></textarea>
+      </div>
+
+      <div class="svc-upload" data-dropzone role="button" tabindex="0" aria-label="Upload artwork">
+        <input
+          type="file"
+          name="design_files"
+          multiple
+          hidden
+          data-files
+          accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.ai,.eps,.zip,image/*,application/pdf,application/zip"
+        />
+        <strong>Upload artwork</strong>
+        <span>PDF, AI, EPS, PNG, JPG, or ZIP — max 5 files</span>
+        <button type="button" class="svc-browse" data-browse>Browse files</button>
+        <p class="svc-upload__list" data-file-list hidden></p>
+      </div>
+
+      {
+        turnstileSiteKey ? (
+          <div class="svc-turnstile">
+            <div class="cf-turnstile" data-sitekey={turnstileSiteKey}></div>
+          </div>
+        ) : null
+      }
+
+      <div class="svc-nav">
+        <button type="button" class="svc-btn svc-btn--ghost" data-back>Back</button>
+        <button type="submit" class="svc-btn svc-btn--primary" data-submit>Get my free quote</button>
+      </div>
+      <p class="svc-footnote">{formFootnote}</p>
+    </div>
+  </form>
+</section>
+
+{
+  turnstileSiteKey ? (
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  ) : null
+}
+
+<script>
+  document.querySelectorAll('[data-service-form]').forEach((form) => {
+    if (!(form instanceof HTMLFormElement)) return;
+    const root = form.closest('.svc-form');
+    if (!root) return;
+
+    const askColors = form.dataset.askColors === '1';
+    const errorEl = root.querySelector('[data-error]');
+    const progressBar = root.querySelector('[data-progress-bar]');
+    const stepLabel = root.querySelector('[data-step-label]');
+    const otherWrap = root.querySelector('[data-other-wrap]');
+    const exactWrap = root.querySelector('[data-exact-wrap]');
+    const dateWrap = root.querySelector('[data-date-wrap]');
+    const dateToggle = root.querySelector('[data-date-toggle]');
+    const dropzone = root.querySelector('[data-dropzone]');
+    const filesInput = root.querySelector('[data-files]');
+    const fileList = root.querySelector('[data-file-list]');
+    const browse = root.querySelector('[data-browse]');
+    let step = 1;
+
+    function setError(text: string) {
+      if (!(errorEl instanceof HTMLElement)) return;
+      if (text) {
+        errorEl.textContent = text;
+        errorEl.hidden = false;
+      } else {
+        errorEl.textContent = '';
+        errorEl.hidden = true;
+      }
+    }
+
+    function setStep(next: number) {
+      step = next;
+      root.querySelectorAll('[data-step-panel]').forEach((panel) => {
+        if (!(panel instanceof HTMLElement)) return;
+        panel.hidden = Number(panel.getAttribute('data-step-panel')) !== step;
+      });
+      if (progressBar instanceof HTMLElement) progressBar.style.width = step === 1 ? '50%' : '100%';
+      if (stepLabel instanceof HTMLElement) {
+        stepLabel.textContent = step === 1 ? 'Step 1 of 2 — What you need' : 'Step 2 of 2 — Your details';
+      }
+      setError('');
+    }
+
+    function syncFiles() {
+      if (!(filesInput instanceof HTMLInputElement) || !(fileList instanceof HTMLElement)) return;
+      const names = Array.from(filesInput.files || []).map((file) => file.name);
+      if (!names.length) {
+        fileList.hidden = true;
+        fileList.textContent = '';
+        return;
+      }
+      fileList.hidden = false;
+      fileList.textContent =
+        names.length === 1 ? `Selected: ${names[0]}` : `Selected (${names.length}): ${names.join(', ')}`;
+    }
+
+    function assignFiles(list: FileList | null | undefined) {
+      if (!(filesInput instanceof HTMLInputElement) || !list?.length) return;
+      try {
+        const transfer = new DataTransfer();
+        Array.from(list).forEach((file) => transfer.items.add(file));
+        filesInput.files = transfer.files;
+      } catch {
+        /* ignore */
+      }
+      syncFiles();
+    }
+
+    form.querySelectorAll('[data-make]').forEach((input) => {
+      input.addEventListener('change', () => {
+        const checked = form.querySelector('input[name="quote-design-type"]:checked');
+        if (otherWrap instanceof HTMLElement) {
+          otherWrap.hidden = !(checked instanceof HTMLInputElement && checked.value === 'Other');
+        }
+      });
+    });
+
+    form.querySelectorAll('[data-range]').forEach((input) => {
+      input.addEventListener('change', () => {
+        if (exactWrap instanceof HTMLElement) exactWrap.hidden = false;
+      });
+    });
+
+    dateToggle?.addEventListener('click', () => {
+      if (!(dateWrap instanceof HTMLElement)) return;
+      dateWrap.hidden = !dateWrap.hidden;
+      if (!dateWrap.hidden) {
+        const date = root.querySelector('[data-date]');
+        if (date instanceof HTMLInputElement) date.focus();
+      }
+    });
+
+    root.querySelector('[data-next]')?.addEventListener('click', () => {
+      const make = form.querySelector('input[name="quote-design-type"]:checked');
+      const other = root.querySelector('[data-other]');
+      const colors = root.querySelector('[data-colors]');
+      const range = form.querySelector('input[name="pieces_range"]:checked');
+      const pieces = root.querySelector('[data-pieces]');
+      const timing = form.querySelector('input[name="timing"]:checked');
+      if (!(make instanceof HTMLInputElement)) {
+        setError('Please select what you would like to make.');
+        return;
+      }
+      if (make.value === 'Other' && (!(other instanceof HTMLInputElement) || !other.value.trim())) {
+        setError('Please describe your project.');
+        other instanceof HTMLInputElement && other.focus();
+        return;
+      }
+      if (askColors && colors instanceof HTMLSelectElement && !colors.value) {
+        setError('Please select how many colors are in your design.');
+        colors.focus();
+        return;
+      }
+      if (!(range instanceof HTMLInputElement)) {
+        setError('Please select how many pieces you need.');
+        return;
+      }
+      if (!(pieces instanceof HTMLInputElement) || !pieces.value || Number(pieces.value) < 1) {
+        setError('Please enter the exact number of pieces.');
+        pieces instanceof HTMLInputElement && pieces.focus();
+        return;
+      }
+      if (!(timing instanceof HTMLInputElement)) {
+        setError('Please select how fast you need them.');
+        return;
+      }
+      setStep(2);
+    });
+
+    root.querySelector('[data-back]')?.addEventListener('click', () => setStep(1));
+
+    dropzone?.addEventListener('click', (event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-browse]')) return;
+      if (filesInput instanceof HTMLInputElement) filesInput.click();
+    });
+    browse?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (filesInput instanceof HTMLInputElement) filesInput.click();
+    });
+    filesInput?.addEventListener('change', syncFiles);
+    dropzone?.addEventListener('keydown', (event) => {
+      if (!(event instanceof KeyboardEvent)) return;
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (filesInput instanceof HTMLInputElement) filesInput.click();
+      }
+    });
+    ['dragenter', 'dragover'].forEach((name) => {
+      dropzone?.addEventListener(name, (event) => {
+        event.preventDefault();
+        dropzone.classList.add('is-drag');
+      });
+    });
+    ['dragleave', 'drop'].forEach((name) => {
+      dropzone?.addEventListener(name, (event) => {
+        event.preventDefault();
+        dropzone.classList.remove('is-drag');
+      });
+    });
+    dropzone?.addEventListener('drop', (event) => {
+      if (!(event instanceof DragEvent)) return;
+      assignFiles(event.dataTransfer?.files);
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (step !== 2) return;
+      const fname = root.querySelector('[data-fname]');
+      const lname = root.querySelector('[data-lname]');
+      const phone = root.querySelector('[data-phone]');
+      const email = root.querySelector('[data-email]');
+      const submit = root.querySelector('[data-submit]');
+      if (!(fname instanceof HTMLInputElement) || !fname.value.trim()) {
+        setError('Please enter your first name.');
+        fname instanceof HTMLInputElement && fname.focus();
+        return;
+      }
+      if (!(lname instanceof HTMLInputElement) || !lname.value.trim()) {
+        setError('Please enter your last name.');
+        lname instanceof HTMLInputElement && lname.focus();
+        return;
+      }
+      if (!(phone instanceof HTMLInputElement) || !phone.value.trim()) {
+        setError('Please enter your phone number.');
+        phone instanceof HTMLInputElement && phone.focus();
+        return;
+      }
+      if (!(email instanceof HTMLInputElement) || !email.value.includes('@')) {
+        setError('Please enter your email address.');
+        email instanceof HTMLInputElement && email.focus();
+        return;
+      }
+
+      if (submit instanceof HTMLButtonElement) {
+        submit.disabled = true;
+        submit.textContent = 'Sending…';
+      }
+      setError('');
+      try {
+        const res = await fetch('/api/quotes', {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { Accept: 'application/json' },
+        });
+        if (res.ok) {
+          window.dispatchEvent(new CustomEvent('lialvaro:quote-submitted'));
+          window.location.assign('/request-quote/thanks/');
+          return;
+        }
+        let message = 'Submission failed. Please try again.';
+        try {
+          const body = await res.json();
+          if (body?.error) message = body.error;
+        } catch {
+          /* keep fallback */
+        }
+        setError(message);
+      } catch {
+        setError('Network error. Please check your connection and try again.');
+      } finally {
+        if (submit instanceof HTMLButtonElement) {
+          submit.disabled = false;
+          submit.textContent = 'Get my free quote';
+        }
+      }
+    });
+  });
+</script>
+
+<style>
+  .svc-form {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .svc-form__eyebrow {
+    margin: 0 0 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--print-red);
+  }
+
+  .svc-form__intro h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.45rem, 2.5vw, 1.85rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .svc-form__intro p {
+    margin: 0.65rem 0 0;
+    color: #6e6e73;
+    line-height: 1.55;
+  }
+
+  .svc-form__hint {
+    font-size: 0.92rem !important;
+  }
+
+  .svc-form__panel {
+    padding: 1.35rem 1.25rem 1.5rem;
+    border-radius: 20px;
+    background: var(--white);
+    border: 1px solid #e5e5ea;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+  }
+
+  .svc-progress {
+    margin: 0 0 1.1rem;
+  }
+
+  .svc-progress__bar {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--print-red);
+    transition: width 180ms ease;
+  }
+
+  .svc-progress__label {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0.45rem 0 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #8e8e93;
+  }
+
+  .svc-error {
+    margin-bottom: 1rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 10px;
+    background: #fff1f2;
+    color: #9f1239;
+    font-size: 0.92rem;
+    font-weight: 600;
+  }
+
+  .svc-fieldset {
+    margin: 0 0 1.1rem;
+    padding: 0;
+    border: 0;
+  }
+
+  .svc-fieldset legend,
+  .svc-field label {
+    display: block;
+    margin: 0 0 0.55rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #6e6e73;
+  }
+
+  .svc-chips {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .svc-chips--compact {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .svc-chip {
+    display: grid;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .svc-chip input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .svc-chip span {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 0.55rem 0.4rem;
+    border: 1.5px solid #e5e5ea;
+    border-radius: 10px;
+    background: #fafafa;
+    text-align: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .svc-chip:has(input:checked) span,
+  .svc-chip:has(input:focus-visible) span {
+    border-color: var(--print-red);
+    background: color-mix(in srgb, var(--print-red) 8%, white);
+  }
+
+  .svc-field {
+    margin-bottom: 1rem;
+  }
+
+  .svc-field input,
+  .svc-field select,
+  .svc-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.8rem 0.9rem;
+    border: 1.5px solid #e5e5ea;
+    border-radius: 10px;
+    background: #f5f5f7;
+    font: inherit;
+    color: var(--ink);
+  }
+
+  .svc-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+
+  .svc-date-toggle {
+    display: inline-flex;
+    margin: 0.35rem 0 0.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--print-red);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .svc-upload {
+    display: grid;
+    gap: 0.3rem;
+    justify-items: start;
+    margin-bottom: 1rem;
+    padding: 1.1rem;
+    border: 1.5px dashed color-mix(in srgb, var(--print-red) 35%, #e5e5ea);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--print-red) 5%, white);
+    cursor: pointer;
+  }
+
+  .svc-upload.is-drag {
+    border-color: var(--print-red);
+  }
+
+  .svc-upload span {
+    color: #6e6e73;
+    font-size: 0.86rem;
+  }
+
+  .svc-browse {
+    margin-top: 0.35rem;
+    padding: 0.45rem 0.85rem;
+    border: 1.5px solid #e5e5ea;
+    border-radius: 999px;
+    background: #fff;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .svc-upload__list {
+    margin: 0.35rem 0 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    word-break: break-word;
+  }
+
+  .svc-nav {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.75rem;
+  }
+
+  .svc-btn {
+    min-height: 48px;
+    border: 0;
+    border-radius: 999px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .svc-btn--block {
+    width: 100%;
+  }
+
+  .svc-btn--primary {
+    background: var(--print-red);
+    color: #fff;
+  }
+
+  .svc-btn--ghost {
+    padding: 0 1.15rem;
+    background: #f5f5f7;
+    color: var(--ink);
+  }
+
+  .svc-turnstile {
+    display: flex;
+    justify-content: center;
+    margin: 0.35rem 0 0.85rem;
+  }
+
+  .svc-footnote {
+    margin: 0.85rem 0 0;
+    text-align: center;
+    font-size: 0.85rem;
+    color: #8e8e93;
+  }
+
+  @media (max-width: 640px) {
+    .svc-chips,
+    .svc-chips--compact,
+    .svc-row,
+    .svc-nav {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .svc-nav {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .svc-chips,
+    .svc-chips--compact,
+    .svc-row {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

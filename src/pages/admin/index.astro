@@ -1,0 +1,603 @@
+---
+export const prerender = false;
+
+import Layout from '../../layouts/Layout.astro';
+import {
+  dateInRange,
+  filtersToQuery,
+  parseAdminFilters,
+  parseQuotePayload,
+  quoteFilesFromPayload,
+  quoteMatchesPayment,
+  quotePaymentInfo,
+  quoteSummary,
+  QUOTE_STATUS_FILTERS,
+  textMatchesQuery,
+  ORDER_STATUSES,
+} from '../../lib/admin';
+import { isOwnerEmail, readSession, SESSION_COOKIE } from '../../lib/auth';
+import { listProducts } from '../../lib/catalog';
+import { getDb } from '../../lib/db';
+import { formatUsd, ownerMarginCents } from '../../lib/pricing';
+import { listPublicStores } from '../../lib/stores';
+
+const session = await readSession(Astro.cookies.get(SESSION_COOKIE)?.value);
+if (!session) Astro.response.status = 401;
+const owner = session ? await isOwnerEmail(session.email) : false;
+if (session && !owner) Astro.response.status = 403;
+
+const filters = parseAdminFilters(Astro.url.searchParams);
+
+type OrderRow = {
+  id: string;
+  email: string | null;
+  status: string;
+  total_cents: number;
+  tracking_code: string | null;
+  same_day_requested: number;
+  created_at: string;
+};
+
+type QuoteRow = {
+  id: string;
+  email: string | null;
+  name: string | null;
+  phone: string | null;
+  status: string;
+  payload_json: string;
+  partner_cost_cents: number;
+  markup_cents: number;
+  deposit_cents: number;
+  total_cents: number;
+  public_token: string | null;
+  tracking_code: string | null;
+  created_at: string;
+  updated_at: string | null;
+};
+
+const orders: OrderRow[] = [];
+const quotes: QuoteRow[] = [];
+let databaseReady = false;
+
+if (owner) {
+  const db = await getDb();
+  databaseReady = Boolean(db);
+  if (db) {
+    const orderRows = await db
+      .prepare(
+        `SELECT id, email, status, total_cents, tracking_code, same_day_requested, created_at
+         FROM orders ORDER BY created_at DESC LIMIT 500`,
+      )
+      .all<OrderRow>();
+    orders.push(...(orderRows.results ?? []));
+    try {
+      const quoteRows = await db
+        .prepare(
+          `SELECT id, email, name, phone, status, payload_json, partner_cost_cents, markup_cents,
+                  deposit_cents, total_cents, public_token, tracking_code, created_at, updated_at
+           FROM quotes ORDER BY created_at DESC LIMIT 500`,
+        )
+        .all<QuoteRow>();
+      quotes.push(...(quoteRows.results ?? []));
+    } catch {
+      /* Stage 8 columns missing until 0003 is applied. */
+    }
+  }
+}
+
+const filteredQuotes = quotes.filter((quote) => {
+  if (filters.type === 'orders') return false;
+  if (filters.status && quote.status !== filters.status) return false;
+  if (!quoteMatchesPayment(quote.status, filters.payment)) return false;
+  if (!dateInRange(quote.created_at, filters.from, filters.to)) return false;
+  const payload = parseQuotePayload(quote.payload_json);
+  return textMatchesQuery(
+    filters.q,
+    quote.id,
+    quote.email,
+    quote.name,
+    quote.phone,
+    quote.public_token,
+    quote.tracking_code,
+    payload.service,
+    payload.projectDescription,
+    payload.notes,
+  );
+});
+
+const filteredOrders = orders.filter((order) => {
+  if (filters.type === 'quotes') return false;
+  if (filters.status && order.status !== filters.status) return false;
+  if (!dateInRange(order.created_at, filters.from, filters.to)) return false;
+  return textMatchesQuery(filters.q, order.id, order.email, order.tracking_code);
+});
+
+const openQuotes = quotes.filter((q) => q.status === 'open').length;
+const awaitingQuotes = quotes.filter((q) => q.status === 'quoted').length;
+const paidQuotes = quotes.filter((q) => q.status === 'paid' || q.status === 'tracked' || q.status === 'delivered').length;
+const attentionOrders = orders.filter((o) => o.status === 'needs_attention').length;
+const sameDayOrders = orders.filter(
+  (o) => o.same_day_requested === 1 && o.status !== 'fulfilled' && o.status !== 'canceled',
+).length;
+
+const showQuotes = filters.type !== 'orders';
+const showOrders = filters.type !== 'quotes';
+const exportHref = `/api/admin/export${filtersToQuery(filters)}`;
+
+const margins = listProducts().map((product) => {
+  const variant = product.variants[0];
+  const retail = variant?.retailPriceCents ?? 0;
+  return {
+    name: product.name,
+    retail,
+    margin: ownerMarginCents({
+      retailLineCents: retail,
+      blankCostCents: variant?.blankCostCents ?? product.blankCostCents,
+      quantity: 1,
+      vendorCutBps: product.vendorCutBps,
+    }),
+  };
+});
+
+const statusOptions = filters.type === 'orders' ? ORDER_STATUSES : filters.type === 'quotes' ? QUOTE_STATUS_FILTERS : [...QUOTE_STATUS_FILTERS, ...ORDER_STATUSES];
+---
+
+<Layout title="Admin" description="Owner quotes and orders dashboard." noindex={true}>
+  <div class="page-shell admin">
+    {
+      !session ? (
+        <header class="page-hero">
+          <h1>Sign in required</h1>
+          <p>The owner dashboard is only available after you sign in.</p>
+          <p><a href="/account/?next=/admin/">Sign in</a></p>
+        </header>
+      ) : !owner ? (
+        <header class="page-hero">
+          <h1>Not available</h1>
+          <p>This page is only for the store owner.</p>
+        </header>
+      ) : (
+        <>
+          <header class="page-hero">
+            <p class="eyebrow">Owner</p>
+            <h1>Dashboard</h1>
+            <p>Signed in as {session.email}. Quotes and orders from the live queue.</p>
+          </header>
+
+          {
+            !databaseReady ? (
+              <p class="admin-empty">Connect the site database to load quotes and orders.</p>
+            ) : (
+              <>
+                <section class="admin-summary" aria-label="Queue summary">
+                  <div class="admin-chip"><strong>{openQuotes}</strong><span>Open quotes</span></div>
+                  <div class="admin-chip"><strong>{awaitingQuotes}</strong><span>Awaiting payment</span></div>
+                  <div class="admin-chip"><strong>{paidQuotes}</strong><span>Paid quotes</span></div>
+                  <div class="admin-chip"><strong>{attentionOrders}</strong><span>Needs attention</span></div>
+                  <div class="admin-chip"><strong>{sameDayOrders}</strong><span>Same-day</span></div>
+                </section>
+
+                <form class="admin-filters" method="get" action="/admin/">
+                  <label class="admin-search">
+                    <span>Search</span>
+                    <input type="search" name="q" value={filters.q} placeholder="Email, name, phone, id, tracking…" />
+                  </label>
+                  <label>
+                    <span>Show</span>
+                    <select name="type">
+                      <option value="all" selected={filters.type === 'all'}>Quotes &amp; orders</option>
+                      <option value="quotes" selected={filters.type === 'quotes'}>Quotes only</option>
+                      <option value="orders" selected={filters.type === 'orders'}>Orders only</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Status</span>
+                    <select name="status">
+                      <option value="">Any status</option>
+                      {statusOptions.map((status) => (
+                        <option value={status} selected={filters.status === status}>{status}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <span>Payment</span>
+                    <select name="payment">
+                      <option value="all" selected={filters.payment === 'all'}>Any payment</option>
+                      <option value="unpaid" selected={filters.payment === 'unpaid'}>Not priced</option>
+                      <option value="awaiting" selected={filters.payment === 'awaiting'}>Awaiting payment</option>
+                      <option value="paid" selected={filters.payment === 'paid'}>Paid</option>
+                      <option value="canceled" selected={filters.payment === 'canceled'}>Canceled</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>From</span>
+                    <input type="date" name="from" value={filters.from} />
+                  </label>
+                  <label>
+                    <span>To</span>
+                    <input type="date" name="to" value={filters.to} />
+                  </label>
+                  <div class="admin-filter-actions">
+                    <button type="submit">Apply</button>
+                    <a class="admin-link-btn" href="/admin/">Clear</a>
+                    <a class="admin-link-btn admin-link-btn--primary" href={exportHref}>Export CSV</a>
+                  </div>
+                </form>
+
+                {
+                  showQuotes ? (
+                    <section class="admin-block">
+                      <div class="admin-block__head">
+                        <h2>Quotes</h2>
+                        <span>{filteredQuotes.length} shown</span>
+                      </div>
+                      {
+                        filteredQuotes.length ? (
+                          <div class="admin-table-wrap">
+                            <table class="admin-table">
+                              <thead>
+                                <tr>
+                                  <th>Created</th>
+                                  <th>Contact</th>
+                                  <th>Request</th>
+                                  <th>Status</th>
+                                  <th>Payment</th>
+                                  <th>Total</th>
+                                  <th>Files</th>
+                                  <th></th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {filteredQuotes.map((quote) => {
+                                  const payload = parseQuotePayload(quote.payload_json);
+                                  const files = quoteFilesFromPayload(payload);
+                                  const payment = quotePaymentInfo(quote.status, quote.total_cents, quote.deposit_cents);
+                                  return (
+                                    <tr>
+                                      <td>{quote.created_at?.slice(0, 10)}</td>
+                                      <td>
+                                        <strong>{quote.name || '—'}</strong>
+                                        <span class="admin-muted">{quote.email}</span>
+                                      </td>
+                                      <td>{quoteSummary(payload)}</td>
+                                      <td><span class={`admin-badge admin-badge--${quote.status}`}>{quote.status}</span></td>
+                                      <td><span class={`admin-pay admin-pay--${payment.key}`}>{payment.label}</span></td>
+                                      <td>{quote.total_cents ? formatUsd(quote.total_cents) : '—'}</td>
+                                      <td>{files.length || '—'}</td>
+                                      <td><a href={`/admin/quotes/${quote.id}/`}>Open</a></td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : (
+                          <p class="admin-empty">No quotes match these filters.</p>
+                        )
+                      }
+                    </section>
+                  ) : null
+                }
+
+                {
+                  showOrders ? (
+                    <section class="admin-block">
+                      <div class="admin-block__head">
+                        <h2>Orders</h2>
+                        <span>{filteredOrders.length} shown</span>
+                      </div>
+                      {
+                        filteredOrders.length ? (
+                          <div class="admin-table-wrap">
+                            <table class="admin-table">
+                              <thead>
+                                <tr>
+                                  <th>Created</th>
+                                  <th>Email</th>
+                                  <th>Status</th>
+                                  <th>Total</th>
+                                  <th>Tracking</th>
+                                  <th>Same-day</th>
+                                  <th></th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {filteredOrders.map((order) => (
+                                  <tr>
+                                    <td>{order.created_at?.slice(0, 10)}</td>
+                                    <td>{order.email || '—'}</td>
+                                    <td><span class={`admin-badge admin-badge--${order.status}`}>{order.status}</span></td>
+                                    <td>{formatUsd(order.total_cents)}</td>
+                                    <td>{order.tracking_code || '—'}</td>
+                                    <td>{order.same_day_requested ? 'Yes' : '—'}</td>
+                                    <td><a href={`/admin/orders/${order.id}/`}>Open</a></td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : (
+                          <p class="admin-empty">No orders match these filters.</p>
+                        )
+                      }
+                    </section>
+                  ) : null
+                }
+              </>
+            )
+          }
+
+          <details class="admin-secondary">
+            <summary>Client stores &amp; margins</summary>
+            <section class="admin-block">
+              <h2>Client stores</h2>
+              <ul class="admin-list">
+                {listPublicStores().map((store) => (
+                  <li>
+                    <a href={`/stores/${store.slug}/`}>{store.name}</a>
+                    <span>{store.markupBps ? `${store.markupBps / 100}% markup` : 'No markup'}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section class="admin-block">
+              <h2>Margin, one piece</h2>
+              <div class="admin-table-wrap">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Design</th>
+                      <th>Retail</th>
+                      <th>After blank and vendor cut</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {margins.map((row) => (
+                      <tr>
+                        <td>{row.name}</td>
+                        <td>{formatUsd(row.retail)}</td>
+                        <td>{formatUsd(row.margin)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </details>
+        </>
+      )
+    }
+  </div>
+</Layout>
+
+<style>
+  .admin {
+    padding-bottom: 3rem;
+  }
+
+  .admin-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.75rem;
+    margin: 1.5rem 0;
+  }
+
+  .admin-chip {
+    padding: 0.9rem 1rem;
+    border-radius: 12px;
+    background: #f5f5f7;
+    border: 1px solid #e5e5ea;
+  }
+
+  .admin-chip strong {
+    display: block;
+    font-size: 1.4rem;
+    font-family: var(--font-display);
+  }
+
+  .admin-chip span {
+    color: #6e6e73;
+    font-size: 0.85rem;
+  }
+
+  .admin-filters {
+    display: grid;
+    grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)) repeat(2, minmax(0, 0.9fr)) auto;
+    gap: 0.75rem;
+    align-items: end;
+    margin: 1rem 0 1.75rem;
+    padding: 1rem;
+    border: 1px solid #e5e5ea;
+    border-radius: 14px;
+    background: #fff;
+  }
+
+  .admin-filters label {
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #6e6e73;
+  }
+
+  .admin-filters input,
+  .admin-filters select {
+    min-height: 42px;
+    padding: 0.55rem 0.7rem;
+    border: 1.5px solid #e5e5ea;
+    border-radius: 10px;
+    background: #fafafa;
+    font: inherit;
+    text-transform: none;
+    letter-spacing: normal;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  .admin-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .admin-filter-actions button,
+  .admin-link-btn {
+    min-height: 42px;
+    padding: 0 0.95rem;
+    border-radius: 999px;
+    border: 0;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .admin-filter-actions button {
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .admin-link-btn {
+    background: #f5f5f7;
+    color: var(--ink);
+  }
+
+  .admin-link-btn--primary {
+    background: var(--print-red);
+    color: #fff;
+  }
+
+  .admin-block {
+    margin-top: 1.75rem;
+  }
+
+  .admin-block__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .admin-block__head h2 {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+
+  .admin-block__head span,
+  .admin-muted {
+    display: block;
+    color: #6e6e73;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  .admin-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #e5e5ea;
+    border-radius: 12px;
+    background: #fff;
+  }
+
+  .admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+  }
+
+  .admin-table th,
+  .admin-table td {
+    padding: 0.75rem 0.85rem;
+    border-bottom: 1px solid #f0f0f5;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .admin-table th {
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #8e8e93;
+    background: #fafafa;
+  }
+
+  .admin-table tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .admin-badge,
+  .admin-pay {
+    display: inline-flex;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: #f5f5f7;
+  }
+
+  .admin-pay--awaiting,
+  .admin-badge--quoted,
+  .admin-badge--needs_attention {
+    background: #fff4e5;
+    color: #9a5b00;
+  }
+
+  .admin-pay--paid,
+  .admin-badge--paid,
+  .admin-badge--fulfilled,
+  .admin-badge--delivered,
+  .admin-badge--tracked {
+    background: #e7f6f1;
+    color: #1c6e5a;
+  }
+
+  .admin-pay--canceled,
+  .admin-badge--canceled {
+    background: #fff1f2;
+    color: #9f1239;
+  }
+
+  .admin-empty {
+    color: #6e6e73;
+  }
+
+  .admin-secondary {
+    margin-top: 2.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid #e5e5ea;
+  }
+
+  .admin-secondary summary {
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  .admin-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .admin-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  @media (max-width: 980px) {
+    .admin-filters {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .admin-search,
+    .admin-filter-actions {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

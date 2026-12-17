@@ -1,5 +1,11 @@
 import seed from '../data/catalog.seed.json';
+import blanksData from '../data/blanks.json';
 import { formatUsd, vendorCutCents } from './pricing';
+import { blankUnitCents, type Garment } from './print-pricing';
+
+// Unprinted blanks come from src/data/blanks.json (brand, style, colors) and are priced
+// from src/data/print-pricing.ts. Products with a brand and style (Gildan 18000 and 5400) use real
+// supplier colors and sizes; the rest still use stand-in colors until a supplier is named.
 
 export type Lane = 'local' | 'broker';
 
@@ -31,7 +37,17 @@ export type CatalogProduct = {
   vendor: Vendor;
   vendorCutBps: number;
   blankCostCents: number;
+  /** Set for unprinted blanks sold from the shop. */
+  garment?: Garment;
+  /** Blank supplier brand, for example Gildan. Null until a supplier is named. */
+  brand?: string | null;
+  /** Blank supplier style number, for example 5000. Null until a supplier is named. */
+  style?: string | null;
+  /** Color shown in the product photo. Other colors share that photo until more images are added. */
+  photoColor?: string | null;
   imageUrl?: string | null;
+  hoverImageUrl?: string | null;
+  galleryUrls?: string[];
   variants: CatalogVariant[];
 };
 
@@ -57,7 +73,12 @@ function mapSeed(): { vendors: Vendor[]; products: CatalogProduct[] } {
       vendor,
       vendorCutBps: p.vendorCutBps,
       blankCostCents: p.blankCostCents,
+      garment: (p as { garment?: Garment }).garment,
       imageUrl: p.imageUrl,
+      hoverImageUrl: (p as { hoverImageUrl?: string | null }).hoverImageUrl ?? null,
+      galleryUrls:
+        (p as { galleryUrls?: string[] }).galleryUrls ??
+        (p.imageUrl ? [p.imageUrl] : []),
       variants: p.variants.map((v) => ({
         id: v.id,
         sku: v.sku,
@@ -71,7 +92,75 @@ function mapSeed(): { vendors: Vendor[]; products: CatalogProduct[] } {
     };
   });
 
+  products.push(...mapBlanks(byId));
   return { vendors, products };
+}
+
+type BlankColor = { name: string; code: string; hex?: string };
+type BlankProduct = {
+  id: string;
+  idKey: string;
+  slug: string;
+  garment: Garment;
+  name: string;
+  skuCode: string;
+  description: string;
+  imageUrl: string;
+  brand: string | null;
+  style: string | null;
+  /** Sizes for this style. Omit to use the shared list in blanks.json. */
+  sizes?: string[];
+  /** Color the product photo shows. */
+  photoColor?: string | null;
+  colors: BlankColor[];
+};
+
+/** Lowercase, spaces to underscores, so ids stay URL and HTML safe ("Sport Grey" -> "sport_grey"). */
+export function blankColorSlug(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+function mapBlanks(vendors: Map<string, Vendor>): CatalogProduct[] {
+  const vendor = vendors.get(blanksData.vendorId);
+  if (!vendor) throw new Error(`Seed catalog missing vendor ${blanksData.vendorId} for blanks`);
+  return (blanksData.products as BlankProduct[]).map((p) => {
+    const variants: CatalogVariant[] = [];
+    for (const size of p.sizes ?? blanksData.sizes) {
+      for (const color of p.colors) {
+        // Stand-in blank cost equals the retail price until supplier costs are entered.
+        const cents = blankUnitCents(p.garment, size);
+        variants.push({
+          id: `var_${p.idKey}_${size.toLowerCase()}_${blankColorSlug(color.name)}`,
+          sku: `BLK-${p.skuCode}-${size}-${color.code}`,
+          name: `${p.name} / ${size} / ${color.name}`,
+          size,
+          color: color.name,
+          lane: 'local',
+          blankCostCents: cents,
+          retailPriceCents: cents,
+        });
+      }
+    }
+    return {
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      description: p.description,
+      category: 'blanks',
+      vendorId: vendor.id,
+      vendor,
+      vendorCutBps: 0,
+      blankCostCents: blankUnitCents(p.garment, 'S'),
+      garment: p.garment,
+      brand: p.brand,
+      style: p.style,
+      photoColor: p.photoColor ?? null,
+      imageUrl: p.imageUrl,
+      hoverImageUrl: null,
+      galleryUrls: [p.imageUrl],
+      variants,
+    };
+  });
 }
 
 let cache: { vendors: Vendor[]; products: CatalogProduct[] } | null = null;

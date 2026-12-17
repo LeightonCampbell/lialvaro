@@ -3,11 +3,67 @@ import Layout from '../../layouts/Layout.astro';
 import ProductCard from '../../components/ds/ProductCard.astro';
 import Button from '../../components/ds/Button.astro';
 import { claimText } from '../../lib/claims';
-import { listProducts, productCardPrice } from '../../lib/catalog';
+import { listProducts, productCardPrice, type CatalogProduct } from '../../lib/catalog';
+import { formatUsd } from '../../lib/pricing';
 
 const sameDay = claimText('same-day-printing');
-const category = Astro.url.searchParams.get('category') ?? 'all';
-const products = listProducts(category === 'all' ? undefined : category);
+const products = listProducts();
+const badgeFor = (value: string) => (value === 'blanks' ? 'Blanks' : value);
+
+const TYPE_LABELS: Record<string, string> = {
+  tee: 'T-shirts',
+  longsleeve: 'Long sleeves',
+  sweater: 'Sweaters',
+  hoodie: 'Hoodies',
+  hat: 'Hats',
+};
+const TYPE_ORDER = ['tee', 'longsleeve', 'sweater', 'hoodie', 'hat'];
+const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', 'OS'];
+
+/** Garment type for the type filter. Blanks carry it; other products are read from the name or category. */
+function productType(product: CatalogProduct): string {
+  if (product.garment) return product.garment;
+  const text = `${product.slug} ${product.name}`.toLowerCase();
+  if (product.category === 'headwear' || /\b(hat|cap)\b/.test(text)) return 'hat';
+  if (text.includes('hoodie')) return 'hoodie';
+  if (text.includes('sweater') || text.includes('crewneck')) return 'sweater';
+  if (text.includes('long sleeve') || text.includes('long-sleeve')) return 'longsleeve';
+  if (text.includes('tee') || text.includes('shirt')) return 'tee';
+  return 'other';
+}
+
+const items = products.map((product) => {
+  const colors = [...new Set(product.variants.map((v) => v.color).filter((c): c is string => Boolean(c)))];
+  const sizes = [...new Set(product.variants.map((v) => v.size).filter((z): z is string => Boolean(z)))];
+  return {
+    product,
+    type: productType(product),
+    colors,
+    sizes,
+    priceCents: Math.min(...product.variants.map((v) => v.retailPriceCents)),
+  };
+});
+
+const types = TYPE_ORDER.filter((type) => items.some((item) => item.type === type));
+const colors = [...new Set(items.flatMap((item) => item.colors))].sort((a, b) => a.localeCompare(b));
+const sizes = [...new Set(items.flatMap((item) => item.sizes))].sort((a, b) => {
+  const ai = SIZE_ORDER.indexOf(a.toUpperCase());
+  const bi = SIZE_ORDER.indexOf(b.toUpperCase());
+  return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+});
+const categories = [
+  { value: 'all', label: 'All' },
+  { value: 'apparel', label: 'Apparel' },
+  { value: 'headwear', label: 'Headwear & accessories' },
+  { value: 'blanks', label: 'Blanks' },
+].filter((c) => c.value === 'all' || products.some((p) => p.category === c.value));
+// Filter bands on the price shown on the card (the lowest variant price).
+const usd = (cents: number) => formatUsd(cents).replace(/\.00$/, '');
+const priceBands = [
+  { value: 'under-15', label: `Under ${usd(1500)}` },
+  { value: '15-25', label: `${usd(1500)} – ${usd(2500)}` },
+  { value: '25-plus', label: `${usd(2500)} and up` },
+];
 ---
 
 <Layout
@@ -25,29 +81,91 @@ const products = listProducts(category === 'all' ? undefined : category);
       {sameDay ? <p class="note">{sameDay}</p> : null}
     </header>
 
-    <div class="filters" role="group" aria-label="Product filters">
-      <a class:list={['chip', category === 'all' && 'is-active']} href="/shop/">All</a>
-      <a class:list={['chip', category === 'apparel' && 'is-active']} href="/shop/?category=apparel">Apparel</a>
-      <a class:list={['chip', category === 'headwear' && 'is-active']} href="/shop/?category=headwear"
-        >Headwear &amp; accessories</a
-      >
+    <div class="filters" role="group" aria-label="Filter by category" data-category-chips>
+      {
+        categories.map((c) => (
+          <button
+            type="button"
+            class:list={['chip', c.value === 'all' && 'is-active']}
+            data-category-chip={c.value}
+            aria-pressed={c.value === 'all' ? 'true' : 'false'}
+          >
+            {c.label}
+          </button>
+        ))
+      }
     </div>
 
-    <div class="grid">
+    <form class="shop-filters" data-shop-filters aria-label="Product filters" hidden>
+      <div class="shop-filters__field">
+        <label for="shop-type">Type</label>
+        <select id="shop-type" data-filter="type">
+          <option value="">All types</option>
+          {types.map((type) => <option value={type}>{TYPE_LABELS[type] ?? type}</option>)}
+        </select>
+      </div>
+      <div class="shop-filters__field">
+        <label for="shop-color">Color</label>
+        <select id="shop-color" data-filter="color">
+          <option value="">All colors</option>
+          {colors.map((color) => <option value={color}>{color}</option>)}
+        </select>
+      </div>
+      <div class="shop-filters__field">
+        <label for="shop-size">Size</label>
+        <select id="shop-size" data-filter="size">
+          <option value="">All sizes</option>
+          {sizes.map((size) => <option value={size}>{size === 'OS' ? 'One size' : size}</option>)}
+        </select>
+      </div>
+      <div class="shop-filters__field">
+        <label for="shop-price">Price</label>
+        <select id="shop-price" data-filter="price">
+          <option value="">Any price</option>
+          {priceBands.map((band) => <option value={band.value}>{band.label}</option>)}
+        </select>
+      </div>
+      <div class="shop-filters__field">
+        <label for="shop-sort">Sort</label>
+        <select id="shop-sort" data-filter="sort">
+          <option value="">Featured</option>
+          <option value="price-asc">Price: low to high</option>
+          <option value="price-desc">Price: high to low</option>
+        </select>
+      </div>
+      <button type="button" class="shop-filters__clear" data-filter-clear hidden>Clear filters</button>
+    </form>
+
+    <p class="shop-count" data-shop-count role="status" aria-live="polite">{items.length} products</p>
+
+    <div class="grid" data-shop-grid>
       {
-        products.length ? (
-          products.map((product) => (
+        items.map((item, index) => (
+          <div
+            class="shop-item"
+            data-shop-item
+            data-index={index}
+            data-category={item.product.category}
+            data-type={item.type}
+            data-colors={item.colors.join('|')}
+            data-sizes={item.sizes.join('|')}
+            data-price={item.priceCents}
+          >
             <ProductCard
-              title={product.name}
-              href={`/shop/${product.slug}/`}
-              price={productCardPrice(product)}
-              badge={product.category}
+              title={item.product.name}
+              href={`/shop/${item.product.slug}/`}
+              price={productCardPrice(item.product)}
+              image={item.product.imageUrl ?? undefined}
+              hoverImage={item.product.hoverImageUrl ?? undefined}
+              badge={badgeFor(item.product.category)}
             />
-          ))
-        ) : (
-          <ProductCard empty />
-        )
+          </div>
+        ))
       }
+      <div class="shop-empty" data-shop-empty hidden>
+        <p>No products match these filters.</p>
+        <button type="button" class="chip" data-filter-clear>Clear filters</button>
+      </div>
     </div>
 
     <div class="actions">
@@ -56,6 +174,133 @@ const products = listProducts(category === 'all' ? undefined : category);
     </div>
   </div>
 </Layout>
+
+<script>
+  const chips = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-category-chip]'));
+  const form = document.querySelector<HTMLFormElement>('[data-shop-filters]');
+  const grid = document.querySelector<HTMLElement>('[data-shop-grid]');
+  const items = Array.from(document.querySelectorAll<HTMLElement>('[data-shop-item]'));
+  const count = document.querySelector<HTMLElement>('[data-shop-count]');
+  const empty = document.querySelector<HTMLElement>('[data-shop-empty]');
+  const clearButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-filter-clear]'));
+  const select = (name: string) => document.querySelector<HTMLSelectElement>(`[data-filter="${name}"]`);
+
+  if (form && grid && items.length) {
+    form.hidden = false;
+    const fields = {
+      type: select('type'),
+      color: select('color'),
+      size: select('size'),
+      price: select('price'),
+      sort: select('sort'),
+    };
+    const categoryValues = new Set(chips.map((chip) => chip.dataset.categoryChip ?? ''));
+    const state = { category: 'all', type: '', color: '', size: '', price: '', sort: '' };
+
+    const list = (value: string | undefined) => (value ?? '').split('|').filter(Boolean);
+    const inBand = (cents: number, band: string) =>
+      band === 'under-15' ? cents < 1500 : band === '15-25' ? cents >= 1500 && cents <= 2500 : band === '25-plus' ? cents > 2500 : true;
+
+    function readUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const category = params.get('category') ?? 'all';
+      state.category = categoryValues.has(category) ? category : 'all';
+      for (const key of ['type', 'color', 'size', 'price', 'sort'] as const) {
+        const field = fields[key];
+        const value = params.get(key) ?? '';
+        state[key] = field && Array.from(field.options).some((o) => o.value === value) ? value : '';
+      }
+    }
+
+    function writeUrl() {
+      const params = new URLSearchParams();
+      if (state.category !== 'all') params.set('category', state.category);
+      for (const key of ['type', 'color', 'size', 'price', 'sort'] as const) {
+        if (state[key]) params.set(key, state[key]);
+      }
+      const query = params.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+    }
+
+    function apply(updateUrl: boolean) {
+      let visible = 0;
+      for (const item of items) {
+        const show =
+          (state.category === 'all' || item.dataset.category === state.category) &&
+          (!state.type || item.dataset.type === state.type) &&
+          (!state.color || list(item.dataset.colors).includes(state.color)) &&
+          (!state.size || list(item.dataset.sizes).includes(state.size)) &&
+          inBand(Number(item.dataset.price ?? '0'), state.price);
+        item.hidden = !show;
+        if (show) visible += 1;
+      }
+
+      const sorted = [...items].sort((a, b) => {
+        const ai = Number(a.dataset.index ?? '0');
+        const bi = Number(b.dataset.index ?? '0');
+        if (state.sort === 'price-asc' || state.sort === 'price-desc') {
+          const diff = Number(a.dataset.price ?? '0') - Number(b.dataset.price ?? '0');
+          if (diff !== 0) return state.sort === 'price-asc' ? diff : -diff;
+        }
+        return ai - bi;
+      });
+      for (const item of sorted) grid!.appendChild(item);
+      if (empty) {
+        grid!.appendChild(empty);
+        empty.hidden = visible !== 0;
+      }
+
+      for (const chip of chips) {
+        const active = chip.dataset.categoryChip === state.category;
+        chip.classList.toggle('is-active', active);
+        chip.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+      for (const key of ['type', 'color', 'size', 'price', 'sort'] as const) {
+        if (fields[key]) fields[key]!.value = state[key];
+      }
+      const filtered =
+        state.category !== 'all' || Boolean(state.type || state.color || state.size || state.price || state.sort);
+      for (const button of clearButtons) {
+        if (button.closest('[data-shop-empty]')) continue;
+        button.hidden = !filtered;
+      }
+      if (count) {
+        count.textContent = filtered
+          ? `${visible} of ${items.length} products`
+          : `${items.length} product${items.length === 1 ? '' : 's'}`;
+      }
+      if (updateUrl) writeUrl();
+    }
+
+    for (const chip of chips) {
+      chip.addEventListener('click', () => {
+        state.category = chip.dataset.categoryChip ?? 'all';
+        apply(true);
+      });
+    }
+    for (const key of ['type', 'color', 'size', 'price', 'sort'] as const) {
+      fields[key]?.addEventListener('change', () => {
+        state[key] = fields[key]!.value;
+        apply(true);
+      });
+    }
+    for (const button of clearButtons) {
+      button.addEventListener('click', () => {
+        state.category = 'all';
+        state.type = state.color = state.size = state.price = state.sort = '';
+        apply(true);
+      });
+    }
+    form.addEventListener('submit', (event) => event.preventDefault());
+    window.addEventListener('popstate', () => {
+      readUrl();
+      apply(false);
+    });
+
+    readUrl();
+    apply(false);
+  }
+</script>
 
 <style>
   .note {
@@ -68,7 +313,7 @@ const products = listProducts(category === 'all' ? undefined : category);
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin-bottom: 1.25rem;
+    margin-bottom: 1rem;
   }
 
   .chip {
@@ -76,12 +321,21 @@ const products = listProducts(category === 'all' ? undefined : category);
     border-radius: var(--radius-sm);
     padding: 0.4rem 0.7rem;
     font-size: var(--text-sm);
+    font-family: var(--font-body);
     background: var(--white);
     color: inherit;
     text-decoration: none;
     min-height: 44px;
     display: inline-flex;
     align-items: center;
+    cursor: pointer;
+  }
+
+  .chip:focus-visible,
+  .shop-filters select:focus-visible,
+  .shop-filters__clear:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
   }
 
   .chip.is-active {
@@ -89,14 +343,110 @@ const products = listProducts(category === 'all' ? undefined : category);
     font-weight: 700;
   }
 
+  .shop-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: end;
+    margin-bottom: 0.75rem;
+    padding: 0.9rem;
+    background: var(--white);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-lg);
+  }
+
+  .shop-filters[hidden] {
+    display: none;
+  }
+
+  .shop-filters__field {
+    display: grid;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  .shop-filters__field label {
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  .shop-filters select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--white);
+    color: inherit;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+  }
+
+  .shop-filters__clear {
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-height: 44px;
+    padding: 0.4rem 0.2rem;
+    border: 0;
+    background: none;
+    color: var(--print-red);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .shop-filters__clear[hidden] {
+    display: none;
+  }
+
+  .shop-count {
+    margin: 0 0 0.75rem;
+    font-size: var(--text-sm);
+    color: var(--mesh-text);
+  }
+
   .grid {
     display: grid;
     gap: 1rem;
   }
 
+  .shop-item {
+    display: grid;
+  }
+
+  .shop-item[hidden],
+  .shop-empty[hidden] {
+    display: none;
+  }
+
+  .shop-empty {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 0.75rem;
+    justify-items: center;
+    padding: 2rem 1rem;
+    text-align: center;
+    color: var(--mesh-text);
+  }
+
+  .shop-empty p {
+    margin: 0;
+  }
+
   @media (min-width: 800px) {
     .grid {
       grid-template-columns: repeat(3, 1fr);
+    }
+
+    .shop-filters {
+      grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+    }
+
+    .shop-filters__clear {
+      grid-column: auto;
+      align-self: end;
     }
   }
 
@@ -113,8 +463,8 @@ const products = listProducts(category === 'all' ? undefined : category);
     justify-content: center;
     min-height: 44px;
     padding: 0.7rem 1.15rem;
-    border: 2px solid var(--print-red);
-    border-radius: var(--radius-md);
+    border: 0;
+    border-radius: var(--radius-pill);
     background: var(--print-red);
     color: var(--white);
     font-family: var(--font-body);
@@ -123,3 +473,5 @@ const products = listProducts(category === 'all' ? undefined : category);
     cursor: pointer;
   }
 </style>
+
+<!-- shop page asset re-upload -->

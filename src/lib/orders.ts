@@ -5,6 +5,11 @@ import { canRequestSameDay } from './same-day';
 export type CheckoutLine = {
   variantId: string;
   quantity: number;
+  unitPriceCents?: number;
+  designId?: string;
+  size?: string;
+  printPositions?: number;
+  positions?: string;
 };
 
 export function buildTrackingCode(): string {
@@ -24,6 +29,7 @@ export async function createPaidOrderFromStripe(opts: {
   shipping?: unknown;
   lines: CheckoutLine[];
   sameDayRequested?: boolean;
+  fulfillment?: 'ship' | 'pickup';
 }): Promise<{ orderId: string; trackingCode: string }> {
   const orderId = newId('ord');
   const trackingCode = buildTrackingCode();
@@ -33,9 +39,16 @@ export async function createPaidOrderFromStripe(opts: {
     return { line, variant };
   });
 
-  const subtotal = items.reduce((sum, i) => sum + i.variant.retailPriceCents * i.line.quantity, 0);
+  const subtotal = items.reduce(
+    (sum, i) => sum + (i.line.unitPriceCents ?? i.variant.retailPriceCents) * i.line.quantity,
+    0,
+  );
   const pieceCount = items.reduce((sum, i) => sum + i.line.quantity, 0);
-  const shippingJson = opts.shipping ? JSON.stringify(opts.shipping) : null;
+  const fulfillment = opts.fulfillment === 'pickup' ? 'pickup' : 'ship';
+  const shippingJson = JSON.stringify({
+    method: fulfillment,
+    details: opts.shipping ?? null,
+  });
   const zip =
     opts.shipping && typeof opts.shipping === 'object' && opts.shipping !== null
       ? String(
@@ -60,24 +73,26 @@ export async function createPaidOrderFromStripe(opts: {
       .prepare(
         `INSERT INTO orders (
           id, email, status, currency, subtotal_cents, shipping_cents, tax_cents, total_cents,
-          stripe_session_id, stripe_payment_intent, shipping_json, same_day_requested, tracking_code
-        ) VALUES (?, ?, 'paid', 'usd', ?, 0, 0, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(
-        orderId,
-        opts.email ?? null,
-        subtotal,
-        opts.amountTotal ?? subtotal,
-        opts.stripeSessionId,
-        opts.paymentIntent ?? null,
-        shippingJson,
-        opts.sameDayRequested ? 1 : 0,
-        trackingCode,
-      )
+          stripe_session_id, stripe_payment_intent, shipping_json, same_day_requested, tracking_code, fulfillment
+        ) VALUES (?, ?, 'paid', 'usd', ?, 0, 0, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      orderId,
+      opts.email ?? null,
+      subtotal,
+      opts.amountTotal ?? subtotal,
+      opts.stripeSessionId,
+      opts.paymentIntent ?? null,
+      shippingJson,
+      opts.sameDayRequested ? 1 : 0,
+      trackingCode,
+      fulfillment,
+    )
       .run();
 
     for (const item of items) {
-      const retailLine = item.variant.retailPriceCents * item.line.quantity;
+      const unit = item.line.unitPriceCents ?? item.variant.retailPriceCents;
+      const retailLine = unit * item.line.quantity;
       const cut = lineVendorCutCents(item.variant.product, retailLine);
       const sameDayOk =
         opts.sameDayRequested &&
@@ -102,13 +117,17 @@ export async function createPaidOrderFromStripe(opts: {
           item.variant.product.name,
           item.variant.name,
           item.line.quantity,
-          item.variant.retailPriceCents,
+          unit,
           item.variant.product.vendorId,
           cut,
           JSON.stringify({
             sameDayRequested: Boolean(sameDayOk),
             vendorName: item.variant.product.vendor.name,
             vendorCutBps: item.variant.product.vendorCutBps,
+            designId: item.line.designId,
+            size: item.line.size,
+            printPositions: item.line.printPositions,
+            positions: item.line.positions,
           }),
         )
         .run();
