@@ -39,6 +39,11 @@ export type QuoteInput = {
    * false. Only the owner admin action may set it.
    */
   waiveScreenSetup?: boolean;
+  /**
+   * Public quote form: a rush or same-day ("Today") request over the price list's
+   * piece limit is saved as a manual quote instead of being rejected, so the lead is kept.
+   */
+  fastTurnaroundAsCustomQuote?: boolean;
 };
 
 export type PriceLine = {
@@ -344,6 +349,13 @@ export function priceQuote(input: QuoteInput): PriceResult {
   if (rushRule) {
     const allowed = (rushRule.methods as readonly string[]).includes(method);
     if (!allowed || pieces > rushRule.maxPieces) {
+      if (input.fastTurnaroundAsCustomQuote && allowed) {
+        return {
+          ...base,
+          needsCustomQuote: true,
+          warnings: ['This needs a custom quote. We’ll contact you with pricing.'],
+        };
+      }
       const name = turnaround === 'rush' ? 'Rush (2–3 business days)' : 'Same-day';
       return {
         ...base,
@@ -457,7 +469,8 @@ export function parseCalculatorFields(fields: CalculatorFields): {
   error?: string;
 } {
   const garment = (fields.garment ?? '').trim().toLowerCase();
-  const method = (fields.method ?? '').trim().toLowerCase();
+  // The public form no longer asks for a print method. Estimates default to DTG.
+  const method = (fields.method ?? '').trim().toLowerCase() || 'dtg';
   if (!GARMENTS.has(garment)) return { error: 'Choose a tee, long sleeve, sweater, or hoodie.' };
   if (!METHODS.has(method)) return { error: 'Choose DTF, DTG, or silkscreen.' };
 

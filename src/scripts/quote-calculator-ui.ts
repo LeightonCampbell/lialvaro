@@ -1,12 +1,12 @@
 /**
  * Field handling for /request-quote/. Does not import the price list.
- * The server recomputes every total. These checks only mirror eligibility
- * messages (silkscreen minimum, rush / same-day) and never show a dollar amount.
+ * The server recomputes every total. These checks never show a dollar amount.
+ * The form no longer asks for a print method, garment color, or delivery.
+ * Rush / same-day ("Today") requests are never blocked here; the server prices
+ * them when eligible and otherwise saves them as a manual quote.
  */
 
 const SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'] as const;
-const SCREEN_MIN_PIECES = 24;
-const FAST_MAX_PIECES = 24;
 
 const GARMENT_BY_LABEL: Record<string, string> = {
   'T-Shirts': 'tee',
@@ -37,63 +37,14 @@ function selectedMake(form: HTMLFormElement): string {
   return checked instanceof HTMLInputElement ? checked.value : '';
 }
 
-function readFields(form: HTMLFormElement) {
+function sizeTotal(form: HTMLFormElement): { sizes: Record<string, number>; pieces: number } {
   const sizes: Record<string, number> = {};
   for (const size of SIZES) {
     const input = form.querySelector(`[data-size-qty="${size}"]`);
     const qty = input instanceof HTMLInputElement ? Math.floor(Number(input.value || '0')) : 0;
     if (qty > 0) sizes[size] = qty;
   }
-  const method = form.querySelector('input[name="print_method"]:checked');
-  const turnaround = form.querySelector('input[name="turnaround"]:checked');
-  const fulfillment = form.querySelector('input[name="fulfillment"]:checked');
-  const color = form.querySelector('[data-garment-color]');
-  const colors = [0, 1]
-    .map((slot) => form.querySelector(`[data-color-slot="${slot}"]`))
-    .filter((input): input is HTMLInputElement => input instanceof HTMLInputElement && !input.disabled)
-    .map((input) => input.value.trim())
-    .filter(Boolean);
-  return {
-    garment: GARMENT_BY_LABEL[selectedMake(form)] ?? '',
-    color: color instanceof HTMLSelectElement || color instanceof HTMLInputElement ? color.value : '',
-    sizesJson: JSON.stringify(sizes),
-    pieces: Object.values(sizes).reduce((sum, qty) => sum + qty, 0),
-    method: method instanceof HTMLInputElement ? method.value : '',
-    colorsPerPosition: colors.join(','),
-    artFee: field(form, '[data-art-fee]')?.checked ? 'yes' : '',
-    customerSupplied: field(form, '[data-customer-supplied]')?.checked ? 'yes' : '',
-    turnaround: turnaround instanceof HTMLInputElement ? turnaround.value : 'standard',
-    fulfillment: fulfillment instanceof HTMLInputElement ? fulfillment.value : 'ship',
-  };
-}
-
-function validate(fields: ReturnType<typeof readFields>): { blocked: boolean; message: string } {
-  if (!fields.method) return { blocked: true, message: 'Choose a print method.' };
-  if (fields.pieces < 1) return { blocked: true, message: 'Enter a quantity for at least one size.' };
-  if (fields.method === 'screen' && fields.pieces < SCREEN_MIN_PIECES) {
-    return { blocked: true, message: 'Silkscreen printing starts at 24 pieces.' };
-  }
-  if (fields.method === 'screen') {
-    const colors = fields.colorsPerPosition.split(',').filter(Boolean);
-    if (colors.length < 1 || colors.some((count) => Number(count) < 1)) {
-      return { blocked: true, message: 'Enter the number of colors for silkscreen printing.' };
-    }
-  }
-  if (
-    (fields.turnaround === 'rush' || fields.turnaround === 'same_day') &&
-    (fields.method === 'screen' || fields.pieces > FAST_MAX_PIECES)
-  ) {
-    const name = fields.turnaround === 'rush' ? 'Rush' : 'Same-day';
-    return { blocked: true, message: `${name} is only available for DTG and DTF, up to 24 pieces.` };
-  }
-  return { blocked: false, message: "We'll email your itemized quote after you submit. Nothing is charged yet." };
-}
-
-function renderNote(form: HTMLFormElement, message: string, active: boolean) {
-  const box = form.querySelector('[data-quote-summary]');
-  const note = form.querySelector('[data-quote-note]');
-  if (box instanceof HTMLElement) box.hidden = !active;
-  if (note instanceof HTMLElement) note.textContent = active ? message : '';
+  return { sizes, pieces: Object.values(sizes).reduce((sum, qty) => sum + qty, 0) };
 }
 
 export function bindQuoteCalculator(form: HTMLFormElement): { getState: () => CalculatorUiState } {
@@ -115,31 +66,18 @@ export function bindQuoteCalculator(form: HTMLFormElement): { getState: () => Ca
     const garmentInput = field(form, '[data-garment]');
     if (garmentInput) garmentInput.value = garment ?? '';
 
-    const method = form.querySelector('input[name="print_method"]:checked');
-    const screen = method instanceof HTMLInputElement && method.value === 'screen';
-    const colorsWrap = form.querySelector('[data-screen-colors]');
-    if (colorsWrap instanceof HTMLElement) {
-      const show = mode === 'calculator' && screen;
-      colorsWrap.hidden = !show;
-      setGroupEnabled(colorsWrap, show);
-    }
-
     const supplied = field(form, '[data-customer-supplied]');
     const material = form.querySelector('[data-supplied-material]');
     if (material instanceof HTMLElement) material.hidden = !(supplied?.checked && mode === 'calculator');
 
     let next: CalculatorUiState = { mode, blocked: false, message: '' };
     if (mode === 'calculator') {
-      const fields = readFields(form);
+      const { sizes, pieces } = sizeTotal(form);
       const sizesInput = field(form, '[data-sizes-json]');
-      const colorsInput = field(form, '[data-colors]');
-      if (sizesInput) sizesInput.value = fields.sizesJson;
-      if (colorsInput) colorsInput.value = fields.colorsPerPosition;
-      const check = validate(fields);
-      next = { mode, blocked: check.blocked, message: check.message };
+      if (sizesInput) sizesInput.value = JSON.stringify(sizes);
+      if (pieces < 1) next = { mode, blocked: true, message: 'Enter a quantity for at least one size.' };
     }
     state = next;
-    renderNote(form, next.message, mode === 'calculator');
   }
 
   form.addEventListener('input', sync);

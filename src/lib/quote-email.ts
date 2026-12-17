@@ -25,6 +25,16 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+/** Shown in quote emails when the customer asked for Rush or Today ("same_day"). */
+export const FAST_TURNAROUND_NOTE =
+  'Note: Rush and same-day are DTG or DTF only, up to 24 pieces. We’ll confirm timing and pricing with you by email.';
+
+/** Rush/same-day rule note for quote emails; empty for standard or unknown choices. */
+export function fastTurnaroundNote(turnaround: string | undefined): string {
+  const value = (turnaround ?? '').trim().toLowerCase();
+  return value === 'rush' || value === 'same_day' || value === 'same-day' ? FAST_TURNAROUND_NOTE : '';
+}
+
 export type QuoteEmailMode = 'priced' | 'followup';
 
 export type CustomerQuoteEmailInput = {

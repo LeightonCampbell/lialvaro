@@ -239,3 +239,47 @@ describe('committed email samples', () => {
     expect(readFileSync('docs/samples/owner-quote-email.txt', 'utf8')).toBe(owner);
   });
 });
+
+describe('rush / Today note in quote emails', () => {
+  it('adds the rush and same-day rule only for Rush or Today', async () => {
+    const { fastTurnaroundNote, FAST_TURNAROUND_NOTE } = await import('../src/lib/quote-email');
+    expect(fastTurnaroundNote('rush')).toBe(FAST_TURNAROUND_NOTE);
+    expect(fastTurnaroundNote('same_day')).toBe(FAST_TURNAROUND_NOTE);
+    expect(fastTurnaroundNote('standard')).toBe('');
+    expect(fastTurnaroundNote(undefined)).toBe('');
+    expect(FAST_TURNAROUND_NOTE).toContain('Rush and same-day are DTG or DTF only, up to 24 pieces.');
+  });
+
+  it('renders the note in the customer email summary when included', async () => {
+    const { renderCustomerQuoteEmail, FAST_TURNAROUND_NOTE } = await import('../src/lib/quote-email');
+    const mail = renderCustomerQuoteEmail({
+      firstName: 'Test',
+      mode: 'followup',
+      summary: ['Making: T-Shirts', 'Pieces: 30', FAST_TURNAROUND_NOTE],
+      lines: [],
+      subtotalCents: 0,
+      totalCents: 0,
+      depositCents: 0,
+      balanceCents: 0,
+      turnaround: '',
+      shippingLabel: '',
+      quoteUrl: 'https://www.lialvaro.com/quotes/x/',
+    });
+    expect(mail.text).toContain('Rush and same-day are DTG or DTF only, up to 24 pieces.');
+    expect(mail.html).toContain('Rush and same-day are DTG or DTF only, up to 24 pieces.');
+  });
+});
+
+describe('public quote defaults without print method', () => {
+  it('defaults a missing print method to DTG and saves an oversized rush request as a manual quote', async () => {
+    const { parseCalculatorFields, priceQuote } = await import('../src/lib/print-pricing');
+    const parsed = parseCalculatorFields({ garment: 'tee', sizesJson: '{"M":30}', turnaround: 'rush' });
+    expect(parsed.error).toBeUndefined();
+    expect(parsed.input?.method).toBe('dtg');
+    const priced = priceQuote({ ...parsed.input!, fastTurnaroundAsCustomQuote: true });
+    expect(priced.needsCustomQuote).toBe(true);
+    expect(priced.errors).toEqual([]);
+    const strict = priceQuote({ ...parsed.input! });
+    expect(strict.ok).toBe(false);
+  });
+});
