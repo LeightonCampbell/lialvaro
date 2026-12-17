@@ -9,7 +9,7 @@ const turnstileSiteKey = (await readSecret('TURNSTILE_SITE_KEY')) ?? '';
       <div class="modal-header">
         <div class="modal-header-text">
           <div class="modal-title" id="modalTitle">Let's get you a quote</div>
-          <div class="modal-sub">We'll respond within 1 business hour.</div>
+          <div class="modal-sub">We'll respond within 20 minutes.</div>
         </div>
         <button type="button" class="modal-close" id="modalClose" aria-label="Close">
           <span aria-hidden="true">×</span>
@@ -236,7 +236,7 @@ const turnstileSiteKey = (await readSecret('TURNSTILE_SITE_KEY')) ?? '';
       <div class="success-icon" aria-hidden="true"></div>
       <div class="success-title">Quote request received</div>
       <div class="success-sub">
-        We'll reach out within 1 business hour. For urgent orders, call us at
+        We'll reach out within 20 minutes. For urgent orders, call us at
         <a href="tel:3109042655" class="success-phone">(310) 904-2655</a>.
       </div>
       <button type="button" class="btn-success-close" id="successClose">Done</button>

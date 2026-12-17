@@ -38,7 +38,7 @@
     },
     {
       "id": "quote-response-1-business-hour",
-      "text": "We typically respond to quote requests within one business hour.",
+      "text": "We typically respond to quote requests within 20 minutes.",
       "confirmed": true,
       "notes": "Owner confirmed 2026-10-21.",
       "surfaces": ["home", "quote-modal", "faq"]

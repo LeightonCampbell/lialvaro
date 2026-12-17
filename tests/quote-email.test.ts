@@ -283,3 +283,75 @@ describe('public quote defaults without print method', () => {
     expect(strict.ok).toBe(false);
   });
 });
+
+describe('customer quote email delayed 5 minutes', () => {
+  it('adds scheduled_at only when a schedule time is given', () => {
+    const at = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+    const scheduled = customerResendBody({ to: 'alex@example.com', subject: 's', text: 't', scheduledAt: at });
+    expect(scheduled.scheduled_at).toBe(at);
+    const plain = customerResendBody({ to: 'alex@example.com', subject: 's', text: 't' });
+    expect('scheduled_at' in plain).toBe(false);
+  });
+
+  it('tells the owner the customer email is scheduled, or that it went out right away', () => {
+    const base = {
+      customerSent: true,
+      firstName: 'Alex',
+      lastName: 'Rivera',
+      email: 'alex@example.com',
+      phone: PHONE,
+      summary: [],
+      moneyLines: [],
+      quoteUrl: QUOTE_URL,
+      adminUrl: 'https://www.lialvaro.com/admin/',
+      token: 'tok',
+    };
+    expect(buildCalculatorOwnerEmail(base)).toContain('scheduled to go out about 5 minutes');
+    expect(buildCalculatorOwnerEmail({ ...base, customerScheduled: false })).toContain('sent right away');
+  });
+});
+
+describe('sendCustomerQuoteEmail', () => {
+  const calls: Array<Record<string, unknown>> = [];
+  const realFetch = globalThis.fetch;
+  const setup = (responses: boolean[]) => {
+    calls.length = 0;
+    process.env.RESEND_API_KEY = 'test-key';
+    globalThis.fetch = (async (_url: unknown, init?: { body?: string }) => {
+      calls.push(JSON.parse(init?.body ?? '{}'));
+      const ok = responses.shift() ?? true;
+      return new Response(JSON.stringify(ok ? { id: 'x' } : { message: 'no' }), { status: ok ? 200 : 422 });
+    }) as typeof fetch;
+  };
+
+  it('schedules the customer email about 5 minutes out', async () => {
+    setup([true]);
+    const { sendCustomerQuoteEmail } = await import('../src/lib/email');
+    const before = Date.now();
+    const result = await sendCustomerQuoteEmail({ to: 'alex@example.com', subject: 's', text: 't' });
+    globalThis.fetch = realFetch;
+    expect(result).toEqual({ ok: true, scheduled: true });
+    expect(calls).toHaveLength(1);
+    const at = Date.parse(String(calls[0].scheduled_at));
+    expect(at - before).toBeGreaterThanOrEqual(5 * 60 * 1000 - 1000);
+    expect(at - before).toBeLessThanOrEqual(5 * 60 * 1000 + 5000);
+  });
+
+  it('falls back to an immediate send when scheduling is rejected', async () => {
+    setup([false, true]);
+    const { sendCustomerQuoteEmail } = await import('../src/lib/email');
+    const result = await sendCustomerQuoteEmail({ to: 'alex@example.com', subject: 's', text: 't' });
+    globalThis.fetch = realFetch;
+    expect(result).toEqual({ ok: true, scheduled: false });
+    expect(calls).toHaveLength(2);
+    expect('scheduled_at' in calls[1]).toBe(false);
+  });
+
+  it('reports failure when both attempts fail', async () => {
+    setup([false, false]);
+    const { sendCustomerQuoteEmail } = await import('../src/lib/email');
+    const result = await sendCustomerQuoteEmail({ to: 'alex@example.com', subject: 's', text: 't' });
+    globalThis.fetch = realFetch;
+    expect(result).toEqual({ ok: false, scheduled: false });
+  });
+});
