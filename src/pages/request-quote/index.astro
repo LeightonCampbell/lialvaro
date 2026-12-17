@@ -11,11 +11,6 @@ const noMinimums = claimText('no-minimums');
 const phone = '(310) 904-2655';
 
 const makeOptions = ['T-Shirts', 'Long Sleeves', 'Sweaters', 'Hoodies', 'Hats', 'Polo Shirts', 'Bags', 'Other'] as const;
-/** Style shown beside a garment choice. The form still submits the plain value. */
-const makeNote: Record<string, string> = {
-  'Long Sleeves': 'Gildan 5400',
-  Sweaters: 'Gildan 18000 crewneck',
-};
 const quoteSizes = ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'] as const;
 const pieceRanges = [
   { value: '1-11', label: '1–11' },
@@ -23,12 +18,6 @@ const pieceRanges = [
   { value: '24-47', label: '24–47' },
   { value: '48-99', label: '48–99' },
   { value: '100+', label: '100+' },
-] as const;
-const timingOptions = [
-  { value: 'ASAP', label: 'ASAP' },
-  { value: '7 days', label: '7 days' },
-  { value: '14 days', label: '14 days' },
-  { value: 'flexible', label: "I'm flexible" },
 ] as const;
 
 const presetService = Astro.url.searchParams.get('service') ?? '';
@@ -49,7 +38,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
 
           <header class="rq-card__head">
             <h1 id="rq-form-title">Start here — it’s free</h1>
-            <p>You're only 2 steps away from your free quote.</p>
+            <p>You're only 3 steps away from your free quote.</p>
             <p class="rq-card__status">
               <span class="rq-card__pulse" aria-hidden="true"></span>
               Online now — {replyClaim.replace(/^We typically respond to quote requests /i, 'most quotes ')}
@@ -57,9 +46,9 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
           </header>
 
           <div class="rq-progress" aria-label="Quote steps">
-            <div class="rq-progress__bar" data-progress-bar style="width: 50%"></div>
+            <div class="rq-progress__bar" data-progress-bar style="width: 33%"></div>
             <p class="rq-progress__label">
-              <span data-step-label>Step 1 of 2 — What you need</span>
+              <span data-step-label>Step 1 of 3 — What you need</span>
               <span>1 min</span>
             </p>
           </div>
@@ -74,7 +63,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
                   makeOptions.map((option) => (
                     <label class="rq-chip">
                       <input type="radio" name="quote-design-type" value={option} data-make />
-                      <span>{makeNote[option] ? `${option} (${makeNote[option]})` : option}</span>
+                      <span>{option}</span>
                     </label>
                   ))
                 }
@@ -89,21 +78,9 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
             <div data-calculator hidden>
               <input type="hidden" name="garment" value="" data-garment />
               <input type="hidden" name="sizes_json" value="{}" data-sizes-json />
-              <input type="hidden" name="colors_per_position" value="" data-colors />
-
-              <div class="rq-field">
-                <label for="rq-color">Garment color</label>
-                <select id="rq-color" name="garment_color" data-garment-color>
-                  <option value="Black">Black</option>
-                  <option value="White">White</option>
-                  <option value="Navy">Navy</option>
-                  <option value="Grey">Grey</option>
-                  <option value="Other">Other / I’ll describe it</option>
-                </select>
-              </div>
 
               <fieldset class="rq-fieldset">
-                <legend>Sizes*</legend>
+                <legend>Choose your desired size(s)*</legend>
                 <div class="rq-sizes">
                   {
                     quoteSizes.map((size) => (
@@ -117,29 +94,6 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
                 <p class="rq-hint">Enter a quantity for each size you need. Sizes are combined into one order.</p>
               </fieldset>
 
-              <fieldset class="rq-fieldset">
-                <legend>Print method*</legend>
-                <div class="rq-chips" role="radiogroup" aria-label="Print method">
-                  <label class="rq-chip"><input type="radio" name="print_method" value="dtf" /><span>DTF</span></label>
-                  <label class="rq-chip"><input type="radio" name="print_method" value="dtg" checked /><span>DTG</span></label>
-                  <label class="rq-chip"><input type="radio" name="print_method" value="screen" /><span>Silkscreen</span></label>
-                </div>
-              </fieldset>
-
-              <div data-screen-colors hidden>
-                <div class="rq-row">
-                  <div class="rq-field">
-                    <label for="rq-colors-1">Number of colors*</label>
-                    <input id="rq-colors-1" data-color-slot="0" type="number" min="1" step="1" inputmode="numeric" value="1" />
-                  </div>
-                </div>
-                <p class="rq-hint">Silkscreen printing starts at 24 pieces.</p>
-              </div>
-
-              <label class="rq-check">
-                <input type="checkbox" name="art_fee" value="yes" data-art-fee />
-                <span>Add design help or artwork cleanup</span>
-              </label>
               <label class="rq-check">
                 <input type="checkbox" name="customer_supplied" value="yes" data-customer-supplied />
                 <span>I'm supplying the garments</span>
@@ -148,69 +102,27 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
                 <label for="rq-material">Garment material</label>
                 <input id="rq-material" name="blank_material" type="text" placeholder="e.g. 100% cotton tees" />
               </div>
-
-              <fieldset class="rq-fieldset">
-                <legend>Turnaround*</legend>
-                <div class="rq-chips" role="radiogroup" aria-label="Turnaround">
-                  <label class="rq-chip"><input type="radio" name="turnaround" value="standard" checked /><span>Standard 5–7 days</span></label>
-                  <label class="rq-chip"><input type="radio" name="turnaround" value="rush" /><span>Rush 2–3 days</span></label>
-                  <label class="rq-chip"><input type="radio" name="turnaround" value="same_day" /><span>Same day</span></label>
-                </div>
-                <p class="rq-hint">Rush and same-day are DTG or DTF only, up to 24 pieces.</p>
-              </fieldset>
-
-              <fieldset class="rq-fieldset">
-                <legend>Delivery*</legend>
-                <div class="rq-chips" role="radiogroup" aria-label="Delivery">
-                  <label class="rq-chip"><input type="radio" name="fulfillment" value="ship" checked /><span>Ship</span></label>
-                  <label class="rq-chip"><input type="radio" name="fulfillment" value="pickup" /><span>Pickup (free)</span></label>
-                </div>
-                <p class="rq-hint">If you ship, the carrier cost is calculated when we fulfill the order. Pickup is local.</p>
-              </fieldset>
             </div>
 
             <div data-inquiry hidden>
-            <fieldset class="rq-fieldset">
-              <legend>How many pieces do you need?*</legend>
-              <div class="rq-chips rq-chips--compact" role="radiogroup" aria-label="How many pieces do you need?">
-                {
-                  pieceRanges.map((range) => (
-                    <label class="rq-chip">
-                      <input type="radio" name="pieces_range" value={range.value} data-range />
-                      <span>{range.label}</span>
-                    </label>
-                  ))
-                }
-              </div>
-            </fieldset>
+              <fieldset class="rq-fieldset">
+                <legend>How many pieces do you need?*</legend>
+                <div class="rq-chips rq-chips--compact" role="radiogroup" aria-label="How many pieces do you need?">
+                  {
+                    pieceRanges.map((range) => (
+                      <label class="rq-chip">
+                        <input type="radio" name="pieces_range" value={range.value} data-range />
+                        <span>{range.label}</span>
+                      </label>
+                    ))
+                  }
+                </div>
+              </fieldset>
 
-            <div class="rq-field" data-exact-wrap hidden>
-              <label for="rq-pieces">Exact number of pieces*</label>
-              <input id="rq-pieces" name="pieces" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 48" data-pieces />
-            </div>
-
-            <fieldset class="rq-fieldset">
-              <legend>How fast do you need them?*</legend>
-              <div class="rq-chips rq-chips--compact" role="radiogroup" aria-label="How fast do you need them?">
-                {
-                  timingOptions.map((option) => (
-                    <label class="rq-chip">
-                      <input type="radio" name="timing" value={option.value} data-timing />
-                      <span>{option.label}</span>
-                    </label>
-                  ))
-                }
+              <div class="rq-field" data-exact-wrap hidden>
+                <label for="rq-pieces">Exact number of pieces*</label>
+                <input id="rq-pieces" name="pieces" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 48" data-pieces />
               </div>
-              <button type="button" class="rq-date-toggle" data-date-toggle>Choose your desired date.</button>
-              <div class="rq-field" data-date-wrap hidden>
-                <label for="rq-date">Exact date (optional)</label>
-                <input id="rq-date" name="need_by_date" type="date" data-date />
-              </div>
-            </fieldset>
-            </div>
-
-            <div class="rq-summary" data-quote-summary hidden aria-live="polite">
-              <p class="rq-summary__note" data-quote-note></p>
             </div>
 
             <button type="button" class="rq-submit" data-next>Continue</button>
@@ -218,29 +130,30 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
           </div>
 
           <div class="rq-step" data-step-panel="2" hidden>
-            <div class="rq-row">
-              <div class="rq-field">
-                <label for="rq-fname">First name*</label>
-                <input id="rq-fname" name="first_name" type="text" autocomplete="given-name" data-fname />
+            <fieldset class="rq-fieldset">
+              <legend>How fast do you need them?*</legend>
+              <div class="rq-chips rq-chips--compact" role="radiogroup" aria-label="How fast do you need them?">
+                <label class="rq-chip"><input type="radio" name="turnaround" value="standard" checked /><span>Standard 5–7 days</span></label>
+                <label class="rq-chip"><input type="radio" name="turnaround" value="rush" /><span>Rush 2–3 days</span></label>
+                <label class="rq-chip"><input type="radio" name="turnaround" value="same_day" /><span>Today</span></label>
               </div>
-              <div class="rq-field">
-                <label for="rq-lname">Last name*</label>
-                <input id="rq-lname" name="last_name" type="text" autocomplete="family-name" data-lname />
+              <button type="button" class="rq-date-toggle" data-date-toggle>Choose your desired date.</button>
+              <div class="rq-field" data-date-wrap hidden>
+                <label for="rq-date">Exact date (optional)</label>
+                <input id="rq-date" name="need_by_date" type="date" data-date />
               </div>
-            </div>
-            <div class="rq-row">
-              <div class="rq-field">
-                <label for="rq-phone">Phone*</label>
-                <input id="rq-phone" name="phone" type="tel" autocomplete="tel" placeholder="(310) 000-0000" data-phone />
+            </fieldset>
+
+            <fieldset class="rq-fieldset">
+              <legend>Do you need design help or artwork cleanup?</legend>
+              <div class="rq-chips rq-chips--compact" role="radiogroup" aria-label="Do you need design help or artwork cleanup?">
+                <label class="rq-chip"><input type="radio" name="art_fee" value="yes" data-art-fee /><span>Yes</span></label>
+                <label class="rq-chip"><input type="radio" name="art_fee" value="no" checked /><span>No</span></label>
               </div>
-              <div class="rq-field">
-                <label for="rq-email">Email*</label>
-                <input id="rq-email" name="email" type="email" autocomplete="email" placeholder="you@email.com" data-email />
-              </div>
-            </div>
+            </fieldset>
 
             <div class="rq-field">
-              <label for="rq-notes">Order details — colors, sizes, notes</label>
+              <label for="rq-notes">More order details — colors, sizes, notes</label>
               <textarea
                 id="rq-notes"
                 name="design_notes"
@@ -262,6 +175,35 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
               <span>PDF, AI, EPS, PNG, JPG, or ZIP — max 5 files</span>
               <button type="button" class="rq-browse" data-browse>Browse files</button>
               <p class="rq-upload__list" data-file-list hidden></p>
+            </div>
+
+            <div class="rq-nav">
+              <button type="button" class="rq-back" data-back>Back</button>
+              <button type="button" class="rq-submit" data-next>Continue</button>
+            </div>
+            <p class="rq-footnote">{formFootnote}</p>
+          </div>
+
+          <div class="rq-step" data-step-panel="3" hidden>
+            <div class="rq-row">
+              <div class="rq-field">
+                <label for="rq-fname">First name*</label>
+                <input id="rq-fname" name="first_name" type="text" autocomplete="given-name" data-fname />
+              </div>
+              <div class="rq-field">
+                <label for="rq-lname">Last name*</label>
+                <input id="rq-lname" name="last_name" type="text" autocomplete="family-name" data-lname />
+              </div>
+            </div>
+            <div class="rq-row">
+              <div class="rq-field">
+                <label for="rq-phone">Phone*</label>
+                <input id="rq-phone" name="phone" type="tel" autocomplete="tel" placeholder="(310) 000-0000" data-phone />
+              </div>
+              <div class="rq-field">
+                <label for="rq-email">Email*</label>
+                <input id="rq-email" name="email" type="email" autocomplete="email" placeholder="you@email.com" data-email />
+              </div>
             </div>
 
             {
@@ -366,9 +308,14 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
         if (!(panel instanceof HTMLElement)) return;
         panel.hidden = Number(panel.getAttribute('data-step-panel')) !== step;
       });
-      if (progressBar instanceof HTMLElement) progressBar.style.width = step === 1 ? '50%' : '100%';
+      if (progressBar instanceof HTMLElement) progressBar.style.width = step === 1 ? '33%' : step === 2 ? '67%' : '100%';
       if (stepLabel instanceof HTMLElement) {
-        stepLabel.textContent = step === 1 ? 'Step 1 of 2 — What you need' : 'Step 2 of 2 — Your details';
+        stepLabel.textContent =
+          step === 1
+            ? 'Step 1 of 3 — What you need'
+            : step === 2
+              ? 'Step 2 of 3 — Timing and details'
+              : 'Step 3 of 3 — Your contact info';
       }
       setError('');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -424,47 +371,60 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
       }
     });
 
-    form.querySelector('[data-next]')?.addEventListener('click', () => {
+    function validateStep1(): boolean {
       const make = form.querySelector('input[name="quote-design-type"]:checked');
       const other = form.querySelector('[data-other]');
       const range = form.querySelector('input[name="pieces_range"]:checked');
       const pieces = form.querySelector('[data-pieces]');
-      const timing = form.querySelector('input[name="timing"]:checked');
       if (!(make instanceof HTMLInputElement)) {
         setError('Please select what you would like to make.');
-        return;
+        return false;
       }
       if (make.value === 'Other' && (!(other instanceof HTMLInputElement) || !other.value.trim())) {
         setError('Please describe your project.');
         other instanceof HTMLInputElement && other.focus();
-        return;
+        return false;
       }
       const quoteState = calculator.getState();
-        if (quoteState.mode === 'calculator') {
+      if (quoteState.mode === 'calculator') {
         if (quoteState.blocked) {
-          setError(quoteState.message || 'Complete the sizes and print options.');
-          return;
+          setError(quoteState.message || 'Enter a quantity for at least one size.');
+          return false;
         }
-        setStep(2);
-        return;
+        return true;
       }
       if (!(range instanceof HTMLInputElement)) {
         setError('Please select how many pieces you need.');
-        return;
+        return false;
       }
       if (!(pieces instanceof HTMLInputElement) || !pieces.value || Number(pieces.value) < 1) {
         setError('Please enter the exact number of pieces.');
         pieces instanceof HTMLInputElement && pieces.focus();
-        return;
+        return false;
       }
-      if (!(timing instanceof HTMLInputElement)) {
-        setError('Please select how fast you need them.');
-        return;
-      }
-      setStep(2);
+      return true;
+    }
+
+    form.querySelectorAll('[data-next]').forEach((button) => {
+      button.addEventListener('click', () => {
+        if (step === 1) {
+          if (validateStep1()) setStep(2);
+          return;
+        }
+        if (step === 2) {
+          const speed = form.querySelector('input[name="turnaround"]:checked');
+          if (!(speed instanceof HTMLInputElement)) {
+            setError('Please select how fast you need them.');
+            return;
+          }
+          setStep(3);
+        }
+      });
     });
 
-    form.querySelector('[data-back]')?.addEventListener('click', () => setStep(1));
+    form.querySelectorAll('[data-back]').forEach((button) => {
+      button.addEventListener('click', () => setStep(Math.max(1, step - 1)));
+    });
 
     dropzone?.addEventListener('click', (event) => {
       const target = event.target;
@@ -502,7 +462,7 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (step !== 2) return;
+      if (step !== 3) return;
       const fname = form.querySelector('[data-fname]');
       const lname = form.querySelector('[data-lname]');
       const phone = form.querySelector('[data-phone]');
@@ -1109,4 +1069,191 @@ const presetService = Astro.url.searchParams.get('service') ?? '';
       animation: none;
     }
   }
+  /* Reference-inspired styling (yesweprint.com/request_quote): pitch on the left,
+     form card on the right, crisp square tiles and chips, sentence-case labels,
+     form first on mobile. LiAlvaro brand colors are kept. */
+  .rq {
+    background: #fafafa;
+  }
+
+  .rq-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+    box-shadow: 0 12px 44px rgba(15, 23, 42, 0.12);
+    padding: 1.6rem 1.6rem 1.4rem;
+  }
+
+  .rq-progress {
+    position: relative;
+    padding-top: 4px;
+  }
+
+  .rq-progress::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: #e5e7eb;
+  }
+
+  .rq-progress__bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 0;
+  }
+
+  .rq-progress__label {
+    color: #6b7280;
+    letter-spacing: 0.08em;
+  }
+
+  .rq-fieldset legend,
+  .rq-field label {
+    font-size: 0.98rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink);
+  }
+
+  .rq-chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .rq-chips--compact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .rq-chip span {
+    min-height: 48px;
+    padding: 0.7rem 0.75rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 2px;
+    background: #fff;
+    color: #111827;
+    font-size: 0.9rem;
+  }
+
+  .rq-chips--compact .rq-chip span {
+    min-height: 40px;
+    min-width: 64px;
+    padding: 0.55rem 0.95rem;
+  }
+
+  .rq-chip:hover span {
+    border-color: color-mix(in srgb, var(--print-red) 55%, #e5e7eb);
+  }
+
+  .rq-chip:has(input:checked) span,
+  .rq-chip:has(input:focus-visible) span {
+    border-color: var(--print-red);
+    background: color-mix(in srgb, var(--print-red) 9%, white);
+    color: var(--print-red);
+    box-shadow: inset 0 0 0 1px var(--print-red);
+  }
+
+  .rq-field input,
+  .rq-field select,
+  .rq-field textarea,
+  .rq-sizes input {
+    border: 1px solid #e5e7eb;
+    border-radius: 2px;
+    background: #fff;
+  }
+
+  .rq-field input:focus,
+  .rq-field textarea:focus,
+  .rq-sizes input:focus {
+    outline: none;
+    border-color: var(--print-red);
+    box-shadow: inset 0 0 0 1px var(--print-red);
+  }
+
+  .rq-sizes label {
+    color: #374151;
+  }
+
+  .rq-date-toggle {
+    margin-top: 0.7rem;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    font-size: 0.86rem;
+  }
+
+  .rq-upload {
+    justify-items: center;
+    text-align: center;
+    padding: 1.35rem;
+    border: 1px dashed #d1d5db;
+    border-radius: 2px;
+    background: #fff;
+  }
+
+  .rq-browse {
+    border: 1px solid #e5e7eb;
+    border-radius: 2px;
+  }
+
+  .rq-submit,
+  .rq-back {
+    min-height: 48px;
+    border-radius: 2px;
+    font-size: 0.95rem;
+  }
+
+  .rq-back {
+    background: #f8f9fb;
+    color: #374151;
+    border: 1px solid #e5e7eb;
+  }
+
+  .rq-error {
+    border-radius: 2px;
+  }
+
+  @media (min-width: 901px) {
+    .rq__shell {
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    }
+
+    .rq-copy {
+      order: -1;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .rq__shell {
+      gap: 2rem;
+    }
+
+    .rq-copy {
+      order: 0;
+      padding-top: 0.5rem;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .rq-card {
+      padding: 1.2rem 1rem 1.2rem;
+    }
+
+    .rq-chips {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .rq-nav {
+      grid-template-columns: auto 1fr;
+    }
+
+    .rq-row {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
+

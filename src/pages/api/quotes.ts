@@ -1,9 +1,9 @@
 import type { APIRoute } from 'astro';
 import { getDb, insertAuditEvent, newId } from '../../lib/db';
-import { sendCustomerEmail, sendOwnerEmail, type EmailAttachment } from '../../lib/email';
+import { sendCustomerQuoteEmail, sendOwnerEmail, type EmailAttachment } from '../../lib/email';
 import { formatUsd } from '../../lib/pricing';
 import { parseCalculatorFields, priceQuote } from '../../lib/print-pricing';
-import { buildCalculatorOwnerEmail, customerEmailFromQuote, publicQuoteAck } from '../../lib/quote-email';
+import { buildCalculatorOwnerEmail, customerEmailFromQuote, fastTurnaroundNote, publicQuoteAck } from '../../lib/quote-email';
 import { quotePublicToken, replaceQuoteLines } from '../../lib/quotes';
 import { allowAction, clientAddress } from '../../lib/rate-limit';
 import { turnstileError } from '../../lib/turnstile';
@@ -80,12 +80,16 @@ function text(form: FormData, key: string, max = 500): string {
   return String(form.get(key) ?? '').trim().slice(0, max);
 }
 
-const METHOD_NAME: Record<string, string> = { dtf: 'DTF', dtg: 'DTG', screen: 'Silkscreen' };
+const TURNAROUND_TIMING_LABEL: Record<string, string> = {
+  standard: 'Standard 5–7 days',
+  rush: 'Rush 2–3 days',
+  same_day: 'Today',
+};
 
 const GARMENT_LABEL: Record<string, string> = {
   tee: 'T-Shirts',
-  longsleeve: 'Long Sleeves (Gildan 5400)',
-  sweater: 'Sweaters (Gildan 18000 crewneck)',
+  longsleeve: 'Long Sleeves',
+  sweater: 'Sweaters',
   hoodie: 'Hoodies',
 };
 
@@ -104,7 +108,8 @@ async function handleCalculatorQuote(opts: {
     garment: text(opts.form, 'garment', 20),
     color: text(opts.form, 'garment_color', 40),
     sizesJson: text(opts.form, 'sizes_json', 4000),
-    method: text(opts.form, 'print_method', 20),
+    // The form no longer asks for a print method; estimates default to DTG.
+    method: text(opts.form, 'print_method', 20) || 'dtg',
     // The quote form no longer asks for print positions (discussed by email or phone).
     // Every public request is priced as one front print; posted positions are ignored.
     positions: '1',
@@ -117,7 +122,7 @@ async function handleCalculatorQuote(opts: {
   });
   if (!parsed.input) return json({ error: parsed.error || 'Check the quote details.' }, 400);
 
-  const priced = priceQuote({ ...parsed.input, waiveScreenSetup: false });
+  const priced = priceQuote({ ...parsed.input, waiveScreenSetup: false, fastTurnaroundAsCustomQuote: true });
   if (!priced.needsCustomQuote && !priced.ok) {
     return json({ error: priced.errors[0] || 'This order cannot be priced yet.', errors: priced.errors }, 400);
   }
@@ -224,13 +229,13 @@ async function handleCalculatorQuote(opts: {
   const summary = [
     `Making: ${designTypes.join(', ')}`,
     parsed.color ? `Color: ${parsed.color}` : '',
-    `Method: ${METHOD_NAME[parsed.input.method] ?? parsed.input.method.toUpperCase()}`,
     `Pieces: ${String(priced.pieceCount || 'as described')}`,
     'Positions: to be confirmed by email or phone',
     parsed.input.artFee ? 'Design help: yes' : '',
     parsed.input.customerSupplied ? 'Customer is supplying the garments' : '',
     priced.turnaroundLabel ? `Turnaround: ${priced.turnaroundLabel}` : '',
     priced.shippingLabel || '',
+    fastTurnaroundNote(parsed.input.turnaround),
   ].filter(Boolean);
   const customerMail = customerEmailFromQuote({
     firstName: opts.firstName,
@@ -239,12 +244,13 @@ async function handleCalculatorQuote(opts: {
     quoteUrl: page,
     priced: manual ? null : priced,
   });
-  const customerSent = await sendCustomerEmail({
+  const customerDelivery = await sendCustomerQuoteEmail({
     to: opts.email,
     subject: customerMail.subject,
     text: customerMail.text,
     html: customerMail.html,
   });
+  const customerSent = customerDelivery.ok;
   const moneyLines = manual
     ? ['Needs custom pricing. No total was saved.']
     : [
@@ -267,6 +273,7 @@ async function handleCalculatorQuote(opts: {
     replyTo: opts.email,
     text: buildCalculatorOwnerEmail({
       customerSent,
+      customerScheduled: customerDelivery.scheduled,
       firstName: opts.firstName,
       lastName: opts.lastName,
       email: opts.email,
@@ -309,7 +316,10 @@ export const POST: APIRoute = async ({ request, url }) => {
   const material = text(form, 'blank_material', 200);
   const notes = text(form, 'design_notes', 4000);
   const projectDescription = text(form, 'project_description', 500);
-  const timing = text(form, 'timing', 40);
+  // The inquiry path now uses the shared "How fast do you need them?" options (turnaround).
+  // Older cached forms may still send timing.
+  const turnaroundChoice = text(form, 'turnaround', 20).toLowerCase();
+  const timing = TURNAROUND_TIMING_LABEL[turnaroundChoice] ?? text(form, 'timing', 40);
   const needByDate = text(form, 'need_by_date', 40);
   const designTypes = form
     .getAll('quote-design-type')
@@ -330,7 +340,13 @@ export const POST: APIRoute = async ({ request, url }) => {
   }
   const pieceCount = Number(pieces);
   if (!Number.isFinite(pieceCount) || pieceCount < 1) return json({ error: 'Enter how many pieces you need.' }, 400);
-  if (timing && !TIMING_OPTIONS.includes(timing)) return json({ error: 'Choose a valid timing option.' }, 400);
+  if (
+    timing &&
+    !TIMING_OPTIONS.includes(timing) &&
+    !Object.values(TURNAROUND_TIMING_LABEL).includes(timing)
+  ) {
+    return json({ error: 'Choose a valid timing option.' }, 400);
+  }
   if (blanks && blanks !== 'yes' && blanks !== 'no') {
     return json({ error: 'Say whether you will provide the blanks.' }, 400);
   }
@@ -421,6 +437,8 @@ export const POST: APIRoute = async ({ request, url }) => {
     piecesRange ? `Piece range: ${piecesRange}` : '',
     `Pieces: ${pieceCount}`,
     timing ? `Timing: ${timing}` : '',
+    text(form, 'art_fee', 8).toLowerCase() === 'yes' ? 'Design help or artwork cleanup: yes' : '',
+    fastTurnaroundNote(turnaroundChoice),
     needByDate ? `Need by: ${needByDate}` : '',
     colors ? `Colors: ${colors}` : '',
     blanks === 'yes' || blanks === 'no' ? `Providing blanks: ${blanks}` : '',
@@ -433,19 +451,22 @@ export const POST: APIRoute = async ({ request, url }) => {
     quoteUrl: page,
     priced: null,
   });
-  const customerSent = await sendCustomerEmail({
+  const customerDelivery = await sendCustomerQuoteEmail({
     to: email,
     subject: customerMail.subject,
     text: customerMail.text,
     html: customerMail.html,
   });
+  const customerSent = customerDelivery.ok;
 
   await sendOwnerEmail({
     subject: `New quote request — ${firstName} ${lastName}`,
     replyTo: email,
     text: [
       customerSent
-        ? ''
+        ? customerDelivery.scheduled
+          ? 'Customer quote email is scheduled to go out about 5 minutes after this request.'
+          : 'Customer quote email was sent right away (scheduling was not accepted).'
         : `Customer email FAILED for ${email}. The request was saved. Follow up manually: ${page}`,
       `${firstName} ${lastName}`,
       email,

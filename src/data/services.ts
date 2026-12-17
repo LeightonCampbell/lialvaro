@@ -40,7 +40,7 @@ export const services: StudioService[] = [
       { title: 'Approve the art', body: 'Upload files or describe the design — we confirm placement and size.' },
       { title: 'We print & fulfill', body: 'Production in Los Angeles with pickup or delivery options.' },
     ],
-    formIntro: 'Get a screen-printing quote. We’ll reply within one business hour.',
+    formIntro: 'Get a screen-printing quote. We’ll reply within 20 minutes.',
     askColors: true,
     minPiecesHint: 'Screen printing shines from about a dozen pieces up — tell us your real count.',
   },

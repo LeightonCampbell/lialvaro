@@ -239,3 +239,119 @@ describe('committed email samples', () => {
     expect(readFileSync('docs/samples/owner-quote-email.txt', 'utf8')).toBe(owner);
   });
 });
+
+describe('rush / Today note in quote emails', () => {
+  it('adds the rush and same-day rule only for Rush or Today', async () => {
+    const { fastTurnaroundNote, FAST_TURNAROUND_NOTE } = await import('../src/lib/quote-email');
+    expect(fastTurnaroundNote('rush')).toBe(FAST_TURNAROUND_NOTE);
+    expect(fastTurnaroundNote('same_day')).toBe(FAST_TURNAROUND_NOTE);
+    expect(fastTurnaroundNote('standard')).toBe('');
+    expect(fastTurnaroundNote(undefined)).toBe('');
+    expect(FAST_TURNAROUND_NOTE).toContain('Rush and same-day are DTG or DTF only, up to 24 pieces.');
+  });
+
+  it('renders the note in the customer email summary when included', async () => {
+    const { renderCustomerQuoteEmail, FAST_TURNAROUND_NOTE } = await import('../src/lib/quote-email');
+    const mail = renderCustomerQuoteEmail({
+      firstName: 'Test',
+      mode: 'followup',
+      summary: ['Making: T-Shirts', 'Pieces: 30', FAST_TURNAROUND_NOTE],
+      lines: [],
+      subtotalCents: 0,
+      totalCents: 0,
+      depositCents: 0,
+      balanceCents: 0,
+      turnaround: '',
+      shippingLabel: '',
+      quoteUrl: 'https://www.lialvaro.com/quotes/x/',
+    });
+    expect(mail.text).toContain('Rush and same-day are DTG or DTF only, up to 24 pieces.');
+    expect(mail.html).toContain('Rush and same-day are DTG or DTF only, up to 24 pieces.');
+  });
+});
+
+describe('public quote defaults without print method', () => {
+  it('defaults a missing print method to DTG and saves an oversized rush request as a manual quote', async () => {
+    const { parseCalculatorFields, priceQuote } = await import('../src/lib/print-pricing');
+    const parsed = parseCalculatorFields({ garment: 'tee', sizesJson: '{"M":30}', turnaround: 'rush' });
+    expect(parsed.error).toBeUndefined();
+    expect(parsed.input?.method).toBe('dtg');
+    const priced = priceQuote({ ...parsed.input!, fastTurnaroundAsCustomQuote: true });
+    expect(priced.needsCustomQuote).toBe(true);
+    expect(priced.errors).toEqual([]);
+    const strict = priceQuote({ ...parsed.input! });
+    expect(strict.ok).toBe(false);
+  });
+});
+
+describe('customer quote email delayed 5 minutes', () => {
+  it('adds scheduled_at only when a schedule time is given', () => {
+    const at = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+    const scheduled = customerResendBody({ to: 'alex@example.com', subject: 's', text: 't', scheduledAt: at });
+    expect(scheduled.scheduled_at).toBe(at);
+    const plain = customerResendBody({ to: 'alex@example.com', subject: 's', text: 't' });
+    expect('scheduled_at' in plain).toBe(false);
+  });
+
+  it('tells the owner the customer email is scheduled, or that it went out right away', () => {
+    const base = {
+      customerSent: true,
+      firstName: 'Alex',
+      lastName: 'Rivera',
+      email: 'alex@example.com',
+      phone: PHONE,
+      summary: [],
+      moneyLines: [],
+      quoteUrl: QUOTE_URL,
+      adminUrl: 'https://www.lialvaro.com/admin/',
+      token: 'tok',
+    };
+    expect(buildCalculatorOwnerEmail(base)).toContain('scheduled to go out about 5 minutes');
+    expect(buildCalculatorOwnerEmail({ ...base, customerScheduled: false })).toContain('sent right away');
+  });
+});
+
+describe('sendCustomerQuoteEmail', () => {
+  const calls: Array<Record<string, unknown>> = [];
+  const realFetch = globalThis.fetch;
+  const setup = (responses: boolean[]) => {
+    calls.length = 0;
+    process.env.RESEND_API_KEY = 'test-key';
+    globalThis.fetch = (async (_url: unknown, init?: { body?: string }) => {
+      calls.push(JSON.parse(init?.body ?? '{}'));
+      const ok = responses.shift() ?? true;
+      return new Response(JSON.stringify(ok ? { id: 'x' } : { message: 'no' }), { status: ok ? 200 : 422 });
+    }) as typeof fetch;
+  };
+
+  it('schedules the customer email about 5 minutes out', async () => {
+    setup([true]);
+    const { sendCustomerQuoteEmail } = await import('../src/lib/email');
+    const before = Date.now();
+    const result = await sendCustomerQuoteEmail({ to: 'alex@example.com', subject: 's', text: 't' });
+    globalThis.fetch = realFetch;
+    expect(result).toEqual({ ok: true, scheduled: true });
+    expect(calls).toHaveLength(1);
+    const at = Date.parse(String(calls[0].scheduled_at));
+    expect(at - before).toBeGreaterThanOrEqual(5 * 60 * 1000 - 1000);
+    expect(at - before).toBeLessThanOrEqual(5 * 60 * 1000 + 5000);
+  });
+
+  it('falls back to an immediate send when scheduling is rejected', async () => {
+    setup([false, true]);
+    const { sendCustomerQuoteEmail } = await import('../src/lib/email');
+    const result = await sendCustomerQuoteEmail({ to: 'alex@example.com', subject: 's', text: 't' });
+    globalThis.fetch = realFetch;
+    expect(result).toEqual({ ok: true, scheduled: false });
+    expect(calls).toHaveLength(2);
+    expect('scheduled_at' in calls[1]).toBe(false);
+  });
+
+  it('reports failure when both attempts fail', async () => {
+    setup([false, false]);
+    const { sendCustomerQuoteEmail } = await import('../src/lib/email');
+    const result = await sendCustomerQuoteEmail({ to: 'alex@example.com', subject: 's', text: 't' });
+    globalThis.fetch = realFetch;
+    expect(result).toEqual({ ok: false, scheduled: false });
+  });
+});
